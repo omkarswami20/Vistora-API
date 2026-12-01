@@ -1,0 +1,33 @@
+{
+  "name": "vistoro-api",
+  "version": "1.0.0",
+  "description": "Vistora backend rebuilt on Fastify (plain JavaScript)",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "migrate": "node src/db/migrate_users.js && node src/db/migrate_properties.js",
+    "seed": "node src/db/seed.js"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/cors": "^11.0.1",
+    "@fastify/rate-limit": "^10.3.0",
+    "@fastify/swagger": "^9.5.1",
+    "@fastify/swagger-ui": "^5.2.3",
+    "@neon/config": "^1.14.13",
+    "@neon/env": "^2.1.16",
+    "bcrypt": "^6.0.0",
+    "dotenv": "^17.4.2",
+    "fastify": "^5.3.3",
+    "fastify-plugin": "^5.0.1",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "pino-pretty": "^13.0.0"
+  }
+}
