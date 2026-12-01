@@ -5,6 +5,13 @@
 > **Stack Overview:** Node.js, Express 5, PostgreSQL (`pg`), Zod, JWT, bcrypt, express-rate-limit on the backend; Vue 3, TypeScript, Pinia, TanStack Query (`@tanstack/vue-query`), Axios, Vuetify 3 on the frontend.  
 > **Source-of-Truth Principle:** Grounded strictly in actual repository code. Unimplemented features are explicitly marked as **NOT DONE**.
 
+> [!NOTE]
+> **Outdated for the backend code:** this audit describes the Express 5 version. The backend now runs
+> on **Fastify 5** with a different structure (plugins, dependency injection, Zod schemas on routes,
+> a test suite). For the current architecture read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); for
+> interview preparation read [`docs/FASTIFY_INTERVIEW_GUIDE.md`](docs/FASTIFY_INTERVIEW_GUIDE.md).
+> Frontend sections of this file are unaffected.
+
 ---
 
 # Table of Contents

@@ -1,63 +1,61 @@
 # Vistora API
 
 Property rental backend built with **Fastify 5**, plain JavaScript and **PostgreSQL** (raw
-parameterized SQL, no ORM). It was migrated from Express; the old version is kept in the git
-history of this repository.
+parameterized SQL, no ORM). Migrated from Express; the Express version is in the git history.
 
-## Run
+## Quick start
 
 ```bash
 npm install
-cp .env.example .env   # then fill in your values (see below)
+cp .env.example .env   # fill in the values (see below)
 npm run migrate        # create users, refresh_tokens, properties, ... tables
 npm run seed           # demo admin / host / guest accounts
-npm run dev            # node --watch
-npm start
+npm run dev            # auto-reload, pretty logs
+npm test               # 37 tests, ~1 second, no database needed
 ```
 
-- API: `http://localhost:$PORT` (default 5000)
-- **Swagger UI: `http://localhost:$PORT/docs`**, raw spec at `/docs/json`
+- API: `http://localhost:5000`
+- **Swagger UI: `http://localhost:5000/docs`** (raw spec: `/docs/json`)
+- Demo logins (development only): guest `9000000002`, host `9000000001`, admin `9000000000`.
+  OTPs and the MPIN are printed by `npm run seed`.
 
-## Environment (`.env`, never committed)
+## Environment
 
-```
-DB_HOST=
-DB_PORT=5432
-DB_NAME=
-DB_USER=
-DB_PASSWORD=
-DB_SSL=true
-PORT=5000
-JWT_SECRET=
-```
+Declared and validated in `src/config/env.js`. The app refuses to start (with a clear list) if
+something required is missing. See `.env.example` for every variable.
+Required: `DB_HOST DB_NAME DB_USER DB_PASSWORD JWT_SECRET`.
+When you deploy the frontend, set `CLIENT_URL` (CORS allow-list).
 
-Optional: `CLIENT_URL`, `LOG_LEVEL`, `NODE_ENV`. Works with any Postgres (Neon, Aiven, local).
-No Redis is used.
-
-## Layout
+## Project layout
 
 ```
 src/
-  app.js            buildApp() factory: registers plugins + modules (no listen)
-  server.js         DB check, listen, banner, graceful shutdown
-  plugins/
-    db.js           decorates fastify.pg, closes the pool on shutdown
-    auth.js         request.user, fastify.authenticate, fastify.requireRole([...])
-    error-handler.js  single error + 404 handler
-    swagger.js      OpenAPI + Swagger UI
-    validate.js     Zod schema -> preHandler hook
-  modules/<name>/   routes (a plugin) + controller + service + repository + validation
-  config/db.js      pg pool
-  db/               migrate_users.js, migrate_properties.js, seed.js
-  utils/ validators/
-docs/               product requirements and API flow notes
+  app.js            buildApp({ config, pg }) factory (does not listen)
+  server.js         config -> build -> DB check -> listen -> graceful shutdown
+  config/           env.js (validated settings), db.js (pg pool factory)
+  plugins/          infrastructure: error handler, CORS/helmet/rate limit, db, auth, swagger
+  modules/          features, each a plugin: routes + controller + service + repository + schemas
+    index.js        registers health, auth, properties, admin
+  utils/ validators/ db/
+test/               node:test suite (fake pg, app.inject)
+docs/               ARCHITECTURE.md, FASTIFY_INTERVIEW_GUIDE.md, product docs
 ```
+
+How the layers connect (dependency injection):
+`fastify.pg -> repository -> service -> controller -> routes`, wired in each module's `index.js`.
+
+## Documentation
+
+| Doc | What it is |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Folder map, layers, request lifecycle, auth design, DB notes, how to add a feature, known gaps |
+| [`docs/FASTIFY_INTERVIEW_GUIDE.md`](docs/FASTIFY_INTERVIEW_GUIDE.md) | 45 interview Q&A tied to this code, a 2-minute pitch, whiteboard drills, study plan |
+| `docs/prd.md`, `docs/frontendauth.md`, ... | Product requirements and the auth flow (written for the Express version: the flow is still valid, code snippets are not) |
 
 ## Notes
 
-- Swagger request bodies are generated from the Zod schemas (`utils/zodDocs.js`).
-- Zod does the real validation; Fastify's Ajv validator is disabled on purpose so error
-  responses keep the `{ message, errors: [{ field, message }] }` shape.
-- 5xx responses return a generic `Internal server error` (details go to the log only).
-- The OTPs are fixed development values (see `utils/otp.constants.js`). Replace them with a real
+- Zod is the single schema language: it validates requests, serializes responses (undeclared fields
+  never leave the server) and generates the Swagger docs.
+- 5xx responses return a generic `Internal server error` (details go to the server log only).
+- The OTPs are fixed development values (`src/utils/otp.constants.js`). Replace them with a real
   SMS/OTP provider before any real deployment.
