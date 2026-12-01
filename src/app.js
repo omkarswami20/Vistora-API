@@ -21,10 +21,25 @@ async function buildApp() {
         : {
             transport: {
               target: 'pino-pretty',
-              options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' },
+              options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname,reqId' },
             },
           }),
     },
+    // Replace the two verbose "incoming request" / "request completed" entries
+    // with the single summary line logged in the onResponse hook below.
+    logController: new Fastify.LogController({ disableRequestLogging: true }),
+  });
+
+  // One line per request: "GET /api/properties 200 12ms". Swagger UI files are skipped.
+  app.addHook('onResponse', (request, reply, done) => {
+    if (!request.url.startsWith('/docs')) {
+      const status = reply.statusCode;
+      const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
+      request.log[level](
+        `${request.method} ${request.url.split('?')[0]} ${status} ${Math.round(reply.elapsedTime)}ms`
+      );
+    }
+    done();
   });
 
   // ---- infrastructure plugins ----
@@ -43,10 +58,8 @@ async function buildApp() {
   await app.register(authPlugin);
   await app.register(swaggerPlugin); // before routes, so it can read their schemas
 
-  // ---- feature modules (each one is a plugin with its own URL prefix) ----
-  await app.register(require('./modules/auth/auth.routes'), { prefix: '/api/auth' });
-  await app.register(require('./modules/properties/property.routes'), { prefix: '/api/properties' });
-  await app.register(require('./modules/admin/admin.routes'), { prefix: '/api/admin' });
+  // ---- feature modules (auth, properties, admin) are registered in modules/index.js ----
+  await app.register(require('./modules'));
 
   // ---- health ----
   app.get(
