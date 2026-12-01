@@ -1,29 +1,30 @@
-require('dotenv').config({ quiet: true });
-
+const { loadConfig } = require('./config/env');
 const buildApp = require('./app');
-const pool = require('./config/db');
 const { printServerBanner } = require('./utils/banner');
-
-const PORT = Number(process.env.PORT) || 5000;
 
 async function startServer() {
   let app;
 
   try {
-    // Fail fast if the database is unreachable.
-    const { rows } = await pool.query('SELECT NOW() AS connected_at');
+    // Throws a readable error if any environment variable is missing or invalid.
+    const config = loadConfig();
 
-    app = await buildApp();
-    await app.listen({ port: PORT, host: '0.0.0.0' });
+    app = await buildApp({ config });
+    await app.ready();
+
+    // Fail fast if the database is unreachable.
+    const { rows } = await app.pg.query('SELECT NOW() AS connected_at');
+
+    await app.listen({ port: config.PORT, host: '0.0.0.0' });
 
     printServerBanner({
-      port: PORT,
-      connectedAt: rows?.[0]?.connected_at,
-      env: process.env.NODE_ENV ?? 'development',
+      port: config.PORT,
+      connectedAt: rows[0].connected_at,
+      env: config.NODE_ENV,
     });
   } catch (err) {
-    console.error('❌ Failed to start server.');
-    console.error(err?.message ?? err);
+    console.error('Failed to start server.');
+    console.error(err.message);
     process.exit(1);
   }
 

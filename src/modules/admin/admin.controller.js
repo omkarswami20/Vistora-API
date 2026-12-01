@@ -1,16 +1,20 @@
-const adminService = require('./admin.service');
-
-async function suspendUser(request) {
-  const adminUserId = request.user?.id ?? null;
-  const targetUserId = request.params?.id ?? null;
-  const isSuspended = request.body?.is_suspended;
-
-  const user = await adminService.setUserSuspension(adminUserId, targetUserId, isSuspended);
-
+function createAdminController(adminService) {
   return {
-    message: isSuspended ? 'User suspended successfully' : 'User unsuspended successfully',
-    user: user ?? null,
+    async suspendUser(request) {
+      const { is_suspended: isSuspended } = request.body;
+
+      const user = await adminService.setUserSuspension(
+        request.user.id,
+        request.params.id,
+        isSuspended
+      );
+
+      return {
+        message: isSuspended ? 'User suspended successfully' : 'User unsuspended successfully',
+        user,
+      };
+    },
   };
 }
 
-module.exports = { suspendUser };
+module.exports = createAdminController;

@@ -1,5 +1,8 @@
 const bcrypt = require('bcrypt');
-const pool = require('../config/db');
+const { loadConfig } = require('../config/env');
+const { createPool } = require('../config/db');
+
+const pool = createPool(loadConfig());
 
 async function seed() {
   try {

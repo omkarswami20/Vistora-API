@@ -1,28 +1,36 @@
 const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
-require('dotenv').config({ quiet: true });
 
-const certificatePath = path.join(__dirname, 'aiven-ca.pem');
-const useSsl = process.env.DB_SSL === 'true';
+// Builds a pg connection pool from the validated config.
+// This is a factory (not a module-level singleton) so importing the file has no side effects
+// and tests can pass in a fake pool instead.
+function createPool(config) {
+  const certificatePath = path.join(__dirname, 'aiven-ca.pem');
 
-const ssl = !useSsl
-  ? false
-  : fs.existsSync(certificatePath)
-    ? { ca: fs.readFileSync(certificatePath, 'utf8') }
-    : { rejectUnauthorized: true }; // Neon uses publicly trusted certs; add config/aiven-ca.pem only for a custom CA
+  // Verified TLS by default. Only a custom CA (e.g. Aiven) needs a pem file next to this one.
+  const ssl = !config.DB_SSL
+    ? false
+    : fs.existsSync(certificatePath)
+      ? { ca: fs.readFileSync(certificatePath, 'utf8') }
+      : { rejectUnauthorized: true };
 
-const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT),
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  ssl,
-});
+  const pool = new Pool({
+    host: config.DB_HOST,
+    port: config.DB_PORT,
+    database: config.DB_NAME,
+    user: config.DB_USER,
+    password: config.DB_PASSWORD,
+    max: config.DB_POOL_MAX,
+    ssl,
+  });
 
-pool.on('error', (err) => {
-  console.error('❌ Unexpected PostgreSQL pool error:', err?.message ?? err);
-});
+  // An idle client erroring must not crash the process.
+  pool.on('error', (err) => {
+    console.error('Unexpected PostgreSQL pool error:', err.message);
+  });
 
-module.exports = pool;
+  return pool;
+}
+
+module.exports = { createPool };

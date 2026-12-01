@@ -1,363 +1,207 @@
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
-const authRepository = require('./auth.repository');
+const AppError = require('../../utils/appError');
 const { OTP_BY_ROLE } = require('../../utils/otp.constants');
-const { createAppError } = require('../../utils/appError');
 
-function sanitizeUser(user) {
-  if (!user) return null;
-  const { mpin_hash, ...sanitized } = user;
-  return sanitized ?? null;
-}
+const MPIN_SALT_ROUNDS = 10;
 
-async function generateTokens(user) {
-  const accessToken = jwt.sign(
-    {
-      userId: user?.id,
-      mobile: user?.mobile,
-      role: user?.role,
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+// Service = business rules. It knows nothing about HTTP (no request / reply) and nothing about
+// SQL; it only talks to the repository and the token helper it is given (dependency injection).
+function createAuthService({ authRepository, tokens, config, logger }) {
+  const sanitizeUser = (user) => {
+    const { mpin_hash, ...safe } = user;
+    return safe;
+  };
 
-  const refreshToken = jwt.sign(
-    {
-      userId: user?.id,
-      type: 'REFRESH',
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: '7d' }
-  );
+  // Create an access + refresh token pair and store the refresh token (hashed).
+  async function issueSession(user) {
+    const accessToken = tokens.signAccess(user);
+    const refreshToken = tokens.signRefresh(user.id);
 
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  await authRepository.createRefreshToken(user?.id, refreshToken, expiresAt);
+    await authRepository.createRefreshToken(
+      user.id,
+      tokens.hash(refreshToken),
+      new Date(Date.now() + tokens.REFRESH_TTL_MS)
+    );
 
-  return { accessToken, refreshToken };
-}
-
-function verifyOtpTicket(otpTicket, mobile, userId) {
-  if (!otpTicket) {
-    throw createAppError('OTP ticket is required', 401);
+    return { accessToken, refreshToken };
   }
 
-  let decoded;
-  try {
-    decoded = jwt.verify(otpTicket, process.env.JWT_SECRET);
-  } catch (err) {
-    if (err?.name === 'TokenExpiredError') {
-      throw createAppError('OTP ticket has expired. Please verify OTP again', 401);
+  // Shared guard for every step of the login flow.
+  async function getActiveUserByMobile(mobile) {
+    const user = await authRepository.findUserByMobile(mobile);
+
+    if (!user) {
+      throw new AppError('No user found with this mobile number', 404);
     }
-    throw createAppError('Invalid OTP ticket', 401);
+    if (user.is_suspended) {
+      throw new AppError('This account has been suspended', 403);
+    }
+    return user;
   }
 
-  if (
-    decoded?.purpose !== 'OTP_VERIFIED' ||
-    decoded?.mobile !== mobile ||
-    Number(decoded?.userId) !== Number(userId)
-  ) {
-    throw createAppError('Invalid OTP ticket', 401);
+  function assertValidOtpTicket(otpTicket, user) {
+    let payload;
+    try {
+      payload = tokens.verifyOtpTicket(otpTicket);
+    } catch (err) {
+      if (err.name === 'TokenExpiredError') {
+        throw new AppError('OTP ticket has expired. Please verify OTP again', 401);
+      }
+      throw new AppError('Invalid OTP ticket', 401);
+    }
+
+    if (
+      payload.purpose !== 'OTP_VERIFIED' ||
+      payload.mobile !== user.mobile ||
+      Number(payload.userId) !== Number(user.id)
+    ) {
+      throw new AppError('Invalid OTP ticket', 401);
+    }
   }
-
-  return decoded;
-}
-
-async function registerUser(data) {
-  const mobile = data?.mobile;
-  const email = data?.email;
-  const role = data?.role ?? 'GUEST';
-
-  const existingMobile = await authRepository.findUserByMobile(mobile);
-  if (existingMobile) {
-    throw createAppError('Mobile number is already registered', 409);
-  }
-
-  const existingEmail = await authRepository.findUserByEmail(email);
-  if (existingEmail) {
-    throw createAppError('Email is already registered', 409);
-  }
-
-  if (!['GUEST', 'HOST'].includes(role)) {
-    throw createAppError('Only GUEST or HOST can register', 400);
-  }
-
-  const createdUser = await authRepository.createUser({
-    name: data?.name,
-    email,
-    mobile,
-    role,
-  });
-
-  return createdUser ?? null;
-}
-
-async function requestOtp({ mobile } = {}) {
-  if (!mobile) {
-    throw createAppError('Mobile number is required', 400);
-  }
-
-  const user = await authRepository.findUserByMobile(mobile);
-
-  if (!user) {
-    throw createAppError('No user found with this mobile number', 404);
-  }
-
-  if (user?.is_suspended) {
-    throw createAppError('This account has been suspended', 403);
-  }
-
-  const otp = OTP_BY_ROLE?.[user?.role] ?? null;
-
-  console.log(
-    `[DEV OTP] mobile: ${user?.mobile} | role: ${user?.role} | otp: ${otp}`
-  );
 
   return {
-    otpSent: true,
-    role: user?.role ?? null,
-  };
-}
+    async registerUser({ name, email, mobile, role }) {
+      if (await authRepository.findUserByMobile(mobile)) {
+        throw new AppError('Mobile number is already registered', 409);
+      }
+      if (await authRepository.findUserByEmail(email)) {
+        throw new AppError('Email is already registered', 409);
+      }
 
-async function verifyOtp({ mobile, otp } = {}) {
-  if (!mobile || !otp) {
-    throw createAppError('Mobile and OTP are required', 400);
-  }
-
-  const user = await authRepository.findUserByMobile(mobile);
-
-  if (!user) {
-    throw createAppError('No user found with this mobile number', 404);
-  }
-
-  if (user?.is_suspended) {
-    throw createAppError('This account has been suspended', 403);
-  }
-
-  const expectedOtp = OTP_BY_ROLE?.[user?.role] ?? null;
-
-  if (otp !== expectedOtp) {
-    throw createAppError('Invalid OTP', 400);
-  }
-
-  if (!user?.is_verified) {
-    await authRepository.markUserAsVerified(user?.id);
-    user.is_verified = true;
-  }
-
-  // Admin directly receives access and refresh tokens (no MPIN flow)
-  if (user?.role === 'ADMIN') {
-    const tokens = await generateTokens(user);
-    return {
-      role: 'ADMIN',
-      user: sanitizeUser(user),
-      ...(tokens ?? {}),
-    };
-  }
-
-  // Guest / Host receives 2-min otpTicket
-  const otpTicket = jwt.sign(
-    {
-      userId: user?.id,
-      mobile: user?.mobile,
-      role: user?.role,
-      purpose: 'OTP_VERIFIED',
+      return authRepository.createUser({ name, email, mobile, role });
     },
-    process.env.JWT_SECRET,
-    { expiresIn: '2m' }
-  );
 
-  const status = user?.mpin_hash ? 'ENTER_MPIN' : 'SET_MPIN_REQUIRED';
+    async requestOtp({ mobile }) {
+      const user = await getActiveUserByMobile(mobile);
 
-  return {
-    status,
-    otpTicket,
-  };
-}
+      // Development only: there is no SMS provider yet, so the OTP is logged instead of sent.
+      if (!config.isProduction) {
+        logger.info({ mobile: user.mobile, role: user.role, otp: OTP_BY_ROLE[user.role] }, 'DEV OTP');
+      }
 
-async function setMpin({ mobile, otpTicket, mpin } = {}) {
-  if (!mobile || !otpTicket || !mpin) {
-    throw createAppError('Mobile, OTP ticket, and MPIN are required', 400);
-  }
-
-  const user = await authRepository.findUserByMobile(mobile);
-
-  if (!user) {
-    throw createAppError('No user found with this mobile number', 404);
-  }
-
-  if (user?.is_suspended) {
-    throw createAppError('This account has been suspended', 403);
-  }
-
-  verifyOtpTicket(otpTicket, mobile, user?.id);
-
-  const saltRounds = 10;
-  const mpinHash = await bcrypt.hash(mpin, saltRounds);
-
-  const updatedUser = await authRepository.updateUserMpinHash(user?.id, mpinHash);
-  const tokens = await generateTokens(user);
-
-  return {
-    user: sanitizeUser(updatedUser),
-    ...(tokens ?? {}),
-  };
-}
-
-async function verifyMpin({ mobile, otpTicket, mpin } = {}) {
-  if (!mobile || !otpTicket || !mpin) {
-    throw createAppError('Mobile, OTP ticket, and MPIN are required', 400);
-  }
-
-  const user = await authRepository.findUserByMobile(mobile);
-
-  if (!user) {
-    throw createAppError('No user found with this mobile number', 404);
-  }
-
-  if (user?.is_suspended) {
-    throw createAppError('This account has been suspended', 403);
-  }
-
-  verifyOtpTicket(otpTicket, mobile, user?.id);
-
-  if (!user?.mpin_hash) {
-    throw createAppError('MPIN is not set. Please set MPIN first', 400);
-  }
-
-  const isMpinValid = await bcrypt.compare(mpin, user?.mpin_hash);
-
-  if (!isMpinValid) {
-    throw createAppError('Invalid MPIN', 400);
-  }
-
-  const tokens = await generateTokens(user);
-
-  return {
-    user: sanitizeUser(user),
-    ...(tokens ?? {}),
-  };
-}
-
-async function refreshAccessToken({ refreshToken } = {}) {
-  if (!refreshToken) {
-    throw createAppError('Refresh token is required', 400);
-  }
-
-  let decoded;
-  try {
-    decoded = jwt.verify(refreshToken, process.env.JWT_SECRET);
-  } catch (err) {
-    throw createAppError('Invalid or expired refresh token', 401);
-  }
-
-  if (decoded?.type !== 'REFRESH') {
-    throw createAppError('Invalid token type', 401);
-  }
-
-  const tokenRecord = await authRepository.findRefreshToken(refreshToken);
-
-  if (!tokenRecord || new Date(tokenRecord?.expires_at) <= new Date()) {
-    throw createAppError('Refresh token expired or revoked', 401);
-  }
-
-  const user = await authRepository.findUserById(decoded?.userId);
-
-  if (!user) {
-    throw createAppError('User no longer exists', 401);
-  }
-
-  if (user?.is_suspended) {
-    throw createAppError('This account has been suspended', 403);
-  }
-
-  // Rotate refresh token: delete used token
-  await authRepository.deleteRefreshToken(refreshToken);
-
-  const newRefreshToken = jwt.sign(
-    {
-      userId: user?.id,
-      type: 'REFRESH',
+      return { otpSent: true, role: user.role };
     },
-    process.env.JWT_SECRET,
-    { expiresIn: '7d' }
-  );
 
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  await authRepository.createRefreshToken(user?.id, newRefreshToken, expiresAt);
+    async verifyOtp({ mobile, otp }) {
+      const user = await getActiveUserByMobile(mobile);
 
-  const accessToken = jwt.sign(
-    {
-      userId: user?.id,
-      mobile: user?.mobile,
-      role: user?.role,
+      if (otp !== OTP_BY_ROLE[user.role]) {
+        throw new AppError('Invalid OTP', 400);
+      }
+
+      if (!user.is_verified) {
+        await authRepository.markUserAsVerified(user.id);
+        user.is_verified = true;
+      }
+
+      // Admin logs in with OTP only (no MPIN step).
+      if (user.role === 'ADMIN') {
+        return { role: 'ADMIN', user: sanitizeUser(user), ...(await issueSession(user)) };
+      }
+
+      // Guest / Host get a 2-minute ticket proving the OTP step is done.
+      return {
+        status: user.mpin_hash ? 'ENTER_MPIN' : 'SET_MPIN_REQUIRED',
+        otpTicket: tokens.signOtpTicket(user),
+      };
     },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
 
-  return { accessToken, refreshToken: newRefreshToken };
+    async setMpin({ mobile, otpTicket, mpin }) {
+      const user = await getActiveUserByMobile(mobile);
+      assertValidOtpTicket(otpTicket, user);
+
+      const mpinHash = await bcrypt.hash(mpin, MPIN_SALT_ROUNDS);
+      const updatedUser = await authRepository.updateUserMpinHash(user.id, mpinHash);
+
+      return { user: sanitizeUser(updatedUser), ...(await issueSession(user)) };
+    },
+
+    async verifyMpin({ mobile, otpTicket, mpin }) {
+      const user = await getActiveUserByMobile(mobile);
+      assertValidOtpTicket(otpTicket, user);
+
+      if (!user.mpin_hash) {
+        throw new AppError('MPIN is not set. Please set MPIN first', 400);
+      }
+      if (!(await bcrypt.compare(mpin, user.mpin_hash))) {
+        throw new AppError('Invalid MPIN', 400);
+      }
+
+      return { user: sanitizeUser(user), ...(await issueSession(user)) };
+    },
+
+    // Refresh-token rotation: every refresh token works exactly once.
+    async refreshAccessToken({ refreshToken }) {
+      if (!refreshToken) {
+        throw new AppError('Refresh token is required', 400);
+      }
+
+      let payload;
+      try {
+        payload = tokens.verifyRefresh(refreshToken);
+      } catch {
+        throw new AppError('Invalid or expired refresh token', 401);
+      }
+
+      // Atomically use up the token. null = it was already used or revoked.
+      const consumed = await authRepository.consumeRefreshToken(tokens.hash(refreshToken));
+
+      if (!consumed) {
+        // A correctly signed token that is no longer stored = replay of an old token, which can
+        // mean it was stolen. Revoke every session of that user (reuse detection).
+        await authRepository.deleteRefreshTokensByUserId(payload.userId);
+        throw new AppError('Refresh token expired or revoked', 401);
+      }
+
+      const user = await authRepository.findUserById(consumed.user_id);
+
+      if (!user) {
+        throw new AppError('User no longer exists', 401);
+      }
+      if (user.is_suspended) {
+        throw new AppError('This account has been suspended', 403);
+      }
+
+      return issueSession(user);
+    },
+
+    async unlockMpin({ userId, mpin }) {
+      const user = await authRepository.findUserById(userId);
+
+      if (!user) {
+        throw new AppError('User not found', 404);
+      }
+      if (user.is_suspended) {
+        throw new AppError('This account has been suspended', 403);
+      }
+      if (user.role === 'ADMIN') {
+        return { unlocked: true };
+      }
+      if (!user.mpin_hash) {
+        throw new AppError('MPIN is not set for this user', 400);
+      }
+      if (!(await bcrypt.compare(mpin, user.mpin_hash))) {
+        throw new AppError('Invalid MPIN', 400);
+      }
+
+      return { unlocked: true };
+    },
+
+    async logout({ refreshToken, userId }) {
+      if (refreshToken) {
+        await authRepository.deleteRefreshToken(tokens.hash(refreshToken));
+      } else if (userId) {
+        await authRepository.deleteRefreshTokensByUserId(userId);
+      }
+
+      return { loggedOut: true };
+    },
+
+    async logoutAll(userId) {
+      await authRepository.deleteRefreshTokensByUserId(userId);
+      return { loggedOut: true };
+    },
+  };
 }
 
-async function unlockMpin({ userId, mpin } = {}) {
-  if (!userId) {
-    throw createAppError('User ID is required', 400);
-  }
-
-  const user = await authRepository.findUserById(userId);
-
-  if (!user) {
-    throw createAppError('User not found', 404);
-  }
-
-  if (user?.is_suspended) {
-    throw createAppError('This account has been suspended', 403);
-  }
-
-  if (user?.role === 'ADMIN') {
-    return { unlocked: true };
-  }
-
-  if (!user?.mpin_hash) {
-    throw createAppError('MPIN is not set for this user', 400);
-  }
-
-  const isMpinValid = await bcrypt.compare(mpin, user?.mpin_hash);
-
-  if (!isMpinValid) {
-    throw createAppError('Invalid MPIN', 400);
-  }
-
-  return { unlocked: true };
-}
-
-async function logout({ refreshToken, userId } = {}) {
-  if (refreshToken) {
-    await authRepository.deleteRefreshToken(refreshToken);
-  } else if (userId) {
-    await authRepository.deleteRefreshTokensByUserId(userId);
-  }
-
-  return { loggedOut: true };
-}
-
-async function logoutAll(userId) {
-  if (!userId) {
-    throw createAppError('User authentication required', 401);
-  }
-
-  await authRepository.deleteRefreshTokensByUserId(userId);
-
-  return { loggedOut: true };
-}
-
-module.exports = {
-  registerUser,
-  requestOtp,
-  verifyOtp,
-  setMpin,
-  verifyMpin,
-  refreshAccessToken,
-  unlockMpin,
-  logout,
-  logoutAll,
-};
+module.exports = createAuthService;

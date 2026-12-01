@@ -1,0 +1,38 @@
+const { loadConfig } = require('../../src/config/env');
+const buildApp = require('../../src/app');
+const { createFakePg } = require('./fake-pg');
+
+const baseEnv = {
+  NODE_ENV: 'test',
+  LOG_LEVEL: 'silent',
+  DB_HOST: 'localhost',
+  DB_NAME: 'test',
+  DB_USER: 'test',
+  DB_PASSWORD: 'test',
+  JWT_SECRET: 'test-secret-that-is-long-enough',
+  CLIENT_URL: 'https://app.example.com',
+};
+
+// Builds the real app (real routes, hooks, validation, error handler) on top of a fake database.
+async function buildTestApp(envOverrides = {}) {
+  const config = loadConfig({ ...baseEnv, ...envOverrides }, { loadDotenv: false });
+  const pg = await createFakePg();
+  const app = await buildApp({ config, pg });
+  await app.ready();
+  return { app, pg, config };
+}
+
+// Runs the real login flow (OTP request -> OTP verify -> MPIN verify) and returns the tokens.
+async function login(app, mobile, otp) {
+  await app.inject({ method: 'POST', url: '/api/auth/otp/request', payload: { mobile } });
+  const verified = await app.inject({ method: 'POST', url: '/api/auth/otp/verify', payload: { mobile, otp } });
+  const { otpTicket } = verified.json();
+  const session = await app.inject({
+    method: 'POST',
+    url: '/api/auth/mpin/verify',
+    payload: { mobile, otpTicket, mpin: '1234' },
+  });
+  return session.json();
+}
+
+module.exports = { buildTestApp, login };

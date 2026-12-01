@@ -1,13 +1,12 @@
 const fp = require('fastify-plugin');
 const swagger = require('@fastify/swagger');
 const swaggerUi = require('@fastify/swagger-ui');
+const { jsonSchemaTransform } = require('fastify-type-provider-zod');
 
-// Must be registered BEFORE the route plugins so it can collect their schemas.
+// Must be registered BEFORE the modules so it can collect their route schemas.
+// The docs are generated from the same Zod schemas that validate requests and serialize
+// responses, so documentation and behavior cannot drift apart.
 async function swaggerPlugin(fastify) {
-  // Route `schema` objects are documentation only: Zod does the real validation in a
-  // preHandler, so Fastify's built-in (Ajv) validator is turned into a no-op.
-  fastify.setValidatorCompiler(() => (data) => ({ value: data }));
-
   await fastify.register(swagger, {
     openapi: {
       openapi: '3.0.3',
@@ -19,7 +18,7 @@ async function swaggerPlugin(fastify) {
           '`/api/auth/mpin/set` or `/api/auth/mpin/verify` -> use `accessToken` with the **Authorize** button.',
         version: '2.0.0',
       },
-      servers: [{ url: `http://localhost:${process.env.PORT || 5000}` }],
+      servers: [{ url: `http://localhost:${fastify.config.PORT}` }],
       tags: [
         { name: 'Auth', description: 'Registration, OTP + MPIN login, token refresh, logout' },
         { name: 'Properties', description: 'Browse and manage property listings' },
@@ -37,6 +36,8 @@ async function swaggerPlugin(fastify) {
         },
       },
     },
+    // Converts Zod schemas (request + response) into OpenAPI JSON Schema.
+    transform: jsonSchemaTransform,
   });
 
   await fastify.register(swaggerUi, {

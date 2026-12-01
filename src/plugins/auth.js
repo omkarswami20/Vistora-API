@@ -1,38 +1,47 @@
 const fp = require('fastify-plugin');
-const jwt = require('jsonwebtoken');
-const authRepository = require('../modules/auth/auth.repository');
+const createAuthRepository = require('../modules/auth/auth.repository');
+const { createTokens } = require('../utils/tokens');
 const AppError = require('../utils/appError');
 
-// Adds three reusable pieces to the app:
+// Adds the authentication building blocks to the app:
+//   fastify.tokens          - sign / verify / hash JWTs (see utils/tokens.js)
 //   request.user            - filled in by `authenticate`
-//   fastify.authenticate    - preHandler: verifies the Bearer access token
-//   fastify.requireRole([]) - preHandler factory: role-based access control
+//   fastify.authenticate    - hook: verifies the Bearer access token, loads the user
+//   fastify.requireRole([]) - hook factory: role-based access control (RBAC)
+//
+// Use them as `onRequest` hooks so they run BEFORE the body is parsed and validated:
+//   onRequest: [fastify.authenticate, fastify.requireRole(['HOST'])]
 async function authPlugin(fastify) {
+  const tokens = createTokens(fastify.config.JWT_SECRET);
+  const authRepository = createAuthRepository(fastify.pg);
+
+  fastify.decorate('tokens', tokens);
   fastify.decorateRequest('user', null);
 
   fastify.decorate('authenticate', async function authenticate(request) {
-    const authHeader = request.headers?.authorization;
+    const header = request.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!header || !header.startsWith('Bearer ')) {
       throw new AppError('Authorization token required', 401);
     }
 
-    const token = authHeader.split(' ')[1];
+    const token = header.slice('Bearer '.length).trim();
     if (!token) {
       throw new AppError('Authorization token required', 401);
     }
 
-    let decoded;
+    let payload;
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET);
+      payload = tokens.verifyAccess(token);
     } catch (err) {
-      if (err?.name === 'TokenExpiredError') {
+      if (err.name === 'TokenExpiredError') {
         throw new AppError('Access token expired', 401);
       }
       throw new AppError('Invalid access token', 401);
     }
 
-    const user = await authRepository.findUserById(decoded?.userId);
+    // The database is checked on every request on purpose: it makes suspension instant.
+    const user = await authRepository.findUserById(payload.userId);
 
     if (!user) {
       throw new AppError('User no longer exists', 401);
@@ -51,7 +60,7 @@ async function authPlugin(fastify) {
     };
   });
 
-  fastify.decorate('requireRole', function requireRole(allowedRoles = []) {
+  fastify.decorate('requireRole', function requireRole(allowedRoles) {
     return async function roleGuard(request) {
       if (!request.user) {
         throw new AppError('Authentication required', 401);

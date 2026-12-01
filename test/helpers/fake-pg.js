@@ -1,0 +1,121 @@
+const bcrypt = require('bcrypt');
+
+// A tiny in-memory stand-in for the pg Pool, so the whole API can be tested with no database.
+// It understands exactly the SQL the repositories send and throws on anything else, so a new
+// query forces you to teach the fake about it (tests never silently pass on unknown SQL).
+async function createFakePg() {
+  const mpinHash = await bcrypt.hash('1234', 4); // low cost = fast tests
+  const createdAt = new Date('2026-01-01T00:00:00Z');
+
+  const makeUser = (id, name, mobile, role, extra = {}) => ({
+    id,
+    name,
+    email: `${name.toLowerCase().replace(/\s+/g, '')}@test.com`,
+    mobile,
+    role,
+    mpin_hash: role === 'ADMIN' ? null : mpinHash,
+    is_verified: true,
+    is_suspended: false,
+    created_at: createdAt,
+    ...extra,
+  });
+
+  const state = {
+    users: [
+      makeUser(1, 'Demo Guest', '9000000002', 'GUEST'),
+      makeUser(2, 'Demo Host', '9000000001', 'HOST'),
+      makeUser(3, 'Demo Admin', '9000000000', 'ADMIN'),
+    ],
+    refreshTokens: [],
+    nextUserId: 4,
+    failAll: false, // simulate the database being down
+  };
+
+  const publicColumns = ({ id, name, email, mobile, role, is_verified, created_at }) => ({
+    id, name, email, mobile, role, is_verified, created_at,
+  });
+
+  async function query(sql, params = []) {
+    if (state.failAll) {
+      throw new Error('connection refused (simulated)');
+    }
+
+    const q = sql.replace(/\s+/g, ' ').trim();
+    const [p1, p2, p3, p4] = params;
+    const rows = (list) => ({ rows: list });
+
+    if (/^SELECT NOW\(\)/.test(q)) return rows([{ connected_at: new Date() }]);
+
+    if (/FROM users WHERE mobile = \$1/.test(q)) return rows(state.users.filter((u) => u.mobile === p1));
+    if (/FROM users WHERE email = \$1/.test(q)) return rows(state.users.filter((u) => u.email === p1));
+    if (/FROM users WHERE id = \$1/.test(q)) return rows(state.users.filter((u) => u.id === p1));
+
+    if (/^INSERT INTO users/.test(q)) {
+      const user = makeUser(state.nextUserId++, p1, p3, p4, { email: p2, mpin_hash: null, is_verified: false });
+      state.users.push(user);
+      return rows([publicColumns(user)]);
+    }
+
+    if (/^UPDATE users SET is_verified/.test(q)) {
+      const user = state.users.find((u) => u.id === p1);
+      user.is_verified = true;
+      return rows([publicColumns(user)]);
+    }
+
+    if (/^UPDATE users SET mpin_hash/.test(q)) {
+      const user = state.users.find((u) => u.id === p2);
+      user.mpin_hash = p1;
+      return rows([publicColumns(user)]);
+    }
+
+    if (/^UPDATE users SET is_suspended/.test(q)) {
+      const user = state.users.find((u) => u.id === p2);
+      user.is_suspended = p1;
+      return rows([{ ...publicColumns(user), is_suspended: user.is_suspended }]);
+    }
+
+    if (/^INSERT INTO refresh_tokens/.test(q)) {
+      state.refreshTokens.push({ user_id: p1, token: p2, expires_at: p3 });
+      return rows([{ id: state.refreshTokens.length }]);
+    }
+
+    if (/^DELETE FROM refresh_tokens WHERE token = \$1 AND expires_at > NOW\(\)/.test(q)) {
+      const index = state.refreshTokens.findIndex((t) => t.token === p1 && t.expires_at > new Date());
+      if (index === -1) return rows([]);
+      const [removed] = state.refreshTokens.splice(index, 1);
+      return rows([{ user_id: removed.user_id }]);
+    }
+
+    if (/^DELETE FROM refresh_tokens WHERE token = \$1/.test(q)) {
+      const index = state.refreshTokens.findIndex((t) => t.token === p1);
+      if (index === -1) return rows([]);
+      state.refreshTokens.splice(index, 1);
+      return rows([{ id: 1 }]);
+    }
+
+    if (/^DELETE FROM refresh_tokens WHERE user_id = \$1/.test(q)) {
+      state.refreshTokens = state.refreshTokens.filter((t) => t.user_id !== p1);
+      return rows([]);
+    }
+
+    if (/^DELETE FROM refresh_tokens WHERE expires_at/.test(q)) return rows([]);
+
+    // Public property listing (no properties in the fake database)
+    if (/FROM properties p LEFT JOIN property_images pi ON p.id = pi.property_id WHERE p.is_active/.test(q)) {
+      return rows([]);
+    }
+
+    throw new Error(`fake-pg: unhandled SQL -> ${q}`);
+  }
+
+  return {
+    query,
+    connect: async () => {
+      throw new Error('fake-pg: transactions are not supported');
+    },
+    end: async () => {},
+    state,
+  };
+}
+
+module.exports = { createFakePg };

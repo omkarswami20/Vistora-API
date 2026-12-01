@@ -1,5 +1,6 @@
 const { z } = require('zod');
 
+// ---------- request field rules ----------
 const mobileSchema = z
   .string()
   .trim()
@@ -15,8 +16,40 @@ const mpinSchema = z
   .trim()
   .regex(/^\d{4}$/, 'MPIN must contain exactly 4 digits');
 
+// ---------- response building blocks (shared by several modules) ----------
+// pg returns timestamps as JS Dates and JSON.stringify turns a Date into an ISO string on the
+// wire. The .meta() only tells Swagger to document the field as a date-time string.
+const isoDate = z.date().meta({ type: 'string', format: 'date-time' });
+
+// The public shape of a user. The response serializer drops every other column
+// (mpin_hash can never leak, even if a query returns it by mistake).
+const userSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  email: z.string(),
+  mobile: z.string(),
+  role: z.enum(['GUEST', 'HOST', 'ADMIN']),
+  is_verified: z.boolean(),
+  is_suspended: z.boolean().optional(),
+  created_at: isoDate.optional(),
+});
+
+// Same shape for every 4xx / 5xx the API returns.
+const errorResponseSchema = z.object({
+  message: z.string(),
+  errors: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
+});
+
+const errorResponses = {
+  '4xx': errorResponseSchema,
+  '5xx': errorResponseSchema,
+};
+
 module.exports = {
   mobileSchema,
   otpSchema,
   mpinSchema,
+  isoDate,
+  userSchema,
+  errorResponses,
 };

@@ -1,4 +1,7 @@
-const pool = require('../config/db');
+const { loadConfig } = require('../config/env');
+const { createPool } = require('../config/db');
+
+const pool = createPool(loadConfig());
 
 const sql = `
 -- 1. PROPERTIES TABLE

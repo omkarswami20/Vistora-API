@@ -1,4 +1,7 @@
-const pool = require('../config/db');
+const { loadConfig } = require('../config/env');
+const { createPool } = require('../config/db');
+
+const pool = createPool(loadConfig());
 
 // Must run BEFORE migrate_properties.js (properties.host_id references users.id).
 const sql = `

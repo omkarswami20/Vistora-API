@@ -1,40 +1,31 @@
-const authRepository = require('../auth/auth.repository');
-const adminRepository = require('./admin.repository');
-const { createAppError } = require('../../utils/appError');
+const AppError = require('../../utils/appError');
 
-async function setUserSuspension(adminUserId, targetUserId, isSuspended) {
-  const numericTargetId = Number(targetUserId);
+function createAdminService({ adminRepository, authRepository }) {
+  return {
+    async setUserSuspension(adminUserId, targetUserId, isSuspended) {
+      if (adminUserId === targetUserId) {
+        throw new AppError('Admins cannot suspend their own account', 400);
+      }
 
-  if (!numericTargetId || isNaN(numericTargetId) || numericTargetId <= 0 || !Number.isInteger(numericTargetId)) {
-    throw createAppError('Invalid user ID. Must be a positive integer', 400);
-  }
+      const targetUser = await authRepository.findUserById(targetUserId);
 
-  if (Number(adminUserId) === numericTargetId) {
-    throw createAppError('Admins cannot suspend their own account', 400);
-  }
+      if (!targetUser) {
+        throw new AppError('User not found', 404);
+      }
+      if (targetUser.role === 'ADMIN') {
+        throw new AppError('Cannot suspend an administrator account', 403);
+      }
 
-  const targetUser = await authRepository.findUserById(numericTargetId);
+      const updatedUser = await adminRepository.updateUserSuspension(targetUserId, isSuspended);
 
-  if (!targetUser) {
-    throw createAppError('User not found', 404);
-  }
+      // A suspended user is logged out everywhere immediately.
+      if (isSuspended) {
+        await authRepository.deleteRefreshTokensByUserId(targetUserId);
+      }
 
-  if (targetUser.role === 'ADMIN') {
-    throw createAppError('Cannot suspend an administrator account', 403);
-  }
-
-  const updatedUser = await adminRepository.updateUserSuspension(numericTargetId, isSuspended);
-
-  // If user is suspended, immediately revoke all active refresh tokens
-  if (isSuspended) {
-    await authRepository.deleteRefreshTokensByUserId(numericTargetId);
-  }
-
-  const { mpin_hash, ...sanitizedUser } = updatedUser ?? {};
-
-  return sanitizedUser;
+      return updatedUser;
+    },
+  };
 }
 
-module.exports = {
-  setUserSuspension,
-};
+module.exports = createAdminService;

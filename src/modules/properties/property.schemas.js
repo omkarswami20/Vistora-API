@@ -1,0 +1,101 @@
+const { z } = require('zod');
+const { isoDate } = require('../../validators/common.validation');
+
+// ---------- requests ----------
+const createPropertyBody = z
+  .object({
+    title: z
+      .string({ error: 'Title is required' })
+      .trim()
+      .min(3, 'Title must be at least 3 characters')
+      .max(150, 'Title cannot exceed 150 characters'),
+
+    description: z
+      .string()
+      .trim()
+      .max(2000, 'Description cannot exceed 2000 characters')
+      .optional(),
+
+    location: z
+      .string({ error: 'Location is required' })
+      .trim()
+      .min(2, 'Location must be at least 2 characters')
+      .max(150, 'Location cannot exceed 150 characters'),
+
+    price_per_night: z
+      .number({ error: 'Price per night is required' })
+      .positive('Price per night must be greater than 0'),
+
+    max_guests: z
+      .number({ error: 'Max guests is required' })
+      .int('Max guests must be an integer')
+      .min(1, 'Property must accommodate at least 1 guest'),
+
+    images: z.array(z.string().url('Each image must be a valid URL')).default([]),
+
+    amenity_ids: z.array(z.number().int('Amenity ID must be an integer')).default([]),
+  })
+  .strict();
+
+const propertyIdParams = z.object({
+  id: z.coerce
+    .number({ error: 'Invalid property ID. It must be a positive integer' })
+    .int('Invalid property ID. It must be a positive integer')
+    .positive('Invalid property ID. It must be a positive integer'),
+});
+
+// Public listing is paginated: ?limit=20&offset=0 (limit is capped at 100).
+const listQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+// ---------- responses ----------
+const image = z.object({ id: z.number().int(), url: z.string() });
+const amenity = z.object({ id: z.number().int(), name: z.string() });
+
+// A row of the `properties` table. price_per_night is NUMERIC, which pg returns as a string.
+const propertyRow = z.object({
+  id: z.number().int(),
+  host_id: z.number().int(),
+  title: z.string(),
+  description: z.string().nullable(),
+  location: z.string(),
+  price_per_night: z.string(),
+  max_guests: z.number().int(),
+  is_active: z.boolean(),
+  created_at: isoDate,
+});
+
+const propertyWithImages = propertyRow.extend({ images: z.array(image) });
+
+const propertyDetails = propertyRow.extend({
+  images: z.array(image),
+  amenities: z.array(amenity),
+});
+
+// Public detail page also shows who the host is.
+const publicPropertyDetails = propertyDetails.extend({
+  host_name: z.string(),
+  host_email: z.string(),
+  host_mobile: z.string(),
+});
+
+const listItem = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  location: z.string(),
+  price_per_night: z.string(),
+  max_guests: z.number().int(),
+  created_at: isoDate,
+  images: z.array(image),
+});
+
+const responses = {
+  created: z.object({ message: z.string(), property: propertyDetails }),
+  details: z.object({ property: publicPropertyDetails }),
+  mine: z.object({ count: z.number().int(), properties: z.array(propertyWithImages) }),
+  list: z.object({ count: z.number().int(), properties: z.array(listItem) }),
+};
+
+module.exports = { createPropertyBody, propertyIdParams, listQuery, responses };

@@ -1,17 +1,16 @@
-const authController = require('./auth.controller');
 const {
-  registerSchema,
-  otpRequestSchema,
-  otpVerifySchema,
-  mpinSetSchema,
-  mpinVerifySchema,
-  refreshTokenSchema,
-  mpinUnlockSchema,
-} = require('./auth.validation');
-const validate = require('../../plugins/validate');
-const { docBody } = require('../../utils/zodDocs');
+  registerBody,
+  otpRequestBody,
+  otpVerifyBody,
+  mpinSetBody,
+  mpinVerifyBody,
+  mpinUnlockBody,
+  refreshTokenBody,
+  responses,
+} = require('./auth.schemas');
+const { errorResponses } = require('../../validators/common.validation');
 
-// Same limit as before: 5 requests / minute / IP on the sensitive endpoints.
+// 5 requests / minute / IP on the sensitive endpoints.
 const authRateLimit = {
   rateLimit: {
     max: 5,
@@ -25,17 +24,17 @@ const authRateLimit = {
 
 const secured = [{ bearerAuth: [] }];
 
-// A route file is a Fastify plugin: an async function that receives the (encapsulated)
-// fastify instance. `fastify.authenticate` comes from plugins/auth.js.
-async function authRoutes(fastify) {
+// Routes = the map of URL -> schema (validation, docs, response shape) -> hooks -> handler.
+// The Zod schemas run in Fastify's own validation step; nothing validates inside the handlers.
+async function authRoutes(fastify, { controller }) {
   fastify.post('/register', {
     schema: {
       tags: ['Auth'],
       summary: 'Register a new GUEST or HOST account',
-      body: docBody(registerSchema),
+      body: registerBody,
+      response: { 201: responses.register, ...errorResponses },
     },
-    preHandler: [validate(registerSchema)],
-    handler: authController.register,
+    handler: controller.register,
   });
 
   fastify.post('/otp/request', {
@@ -43,10 +42,10 @@ async function authRoutes(fastify) {
     schema: {
       tags: ['Auth'],
       summary: 'Request a login OTP (rate limited: 5/min)',
-      body: docBody(otpRequestSchema),
+      body: otpRequestBody,
+      response: { 200: responses.otpRequest, ...errorResponses },
     },
-    preHandler: [validate(otpRequestSchema)],
-    handler: authController.requestOtp,
+    handler: controller.requestOtp,
   });
 
   fastify.post('/otp/verify', {
@@ -54,20 +53,20 @@ async function authRoutes(fastify) {
     schema: {
       tags: ['Auth'],
       summary: 'Verify OTP. ADMIN gets tokens; GUEST/HOST get a 2-minute otpTicket',
-      body: docBody(otpVerifySchema),
+      body: otpVerifyBody,
+      response: { 200: responses.otpVerify, ...errorResponses },
     },
-    preHandler: [validate(otpVerifySchema)],
-    handler: authController.verifyOtp,
+    handler: controller.verifyOtp,
   });
 
   fastify.post('/mpin/set', {
     schema: {
       tags: ['Auth'],
       summary: 'Set the 4-digit MPIN for the first time (needs otpTicket)',
-      body: docBody(mpinSetSchema),
+      body: mpinSetBody,
+      response: { 200: responses.session, ...errorResponses },
     },
-    preHandler: [validate(mpinSetSchema)],
-    handler: authController.setMpin,
+    handler: controller.setMpin,
   });
 
   fastify.post('/mpin/verify', {
@@ -75,32 +74,35 @@ async function authRoutes(fastify) {
     schema: {
       tags: ['Auth'],
       summary: 'Login with MPIN (needs otpTicket, rate limited: 5/min)',
-      body: docBody(mpinVerifySchema),
+      body: mpinVerifyBody,
+      response: { 200: responses.session, ...errorResponses },
     },
-    preHandler: [validate(mpinVerifySchema)],
-    handler: authController.verifyMpin,
+    handler: controller.verifyMpin,
   });
 
   fastify.post('/refresh', {
     schema: {
       tags: ['Auth'],
       summary: 'Rotate the refresh token and get a new access token',
-      description: 'Send `refreshToken` in the body or as a `refreshToken` cookie.',
-      body: docBody(refreshTokenSchema),
+      description:
+        'Send `refreshToken` in the body or as a `refreshToken` cookie. Each refresh token works ' +
+        'once; replaying an old one revokes every session of that user.',
+      body: refreshTokenBody,
+      response: { 200: responses.refresh, ...errorResponses },
     },
-    preHandler: [validate(refreshTokenSchema)],
-    handler: authController.refreshToken,
+    handler: controller.refreshToken,
   });
 
   fastify.post('/mpin/unlock', {
+    onRequest: [fastify.authenticate],
     schema: {
       tags: ['Auth'],
       summary: 'Unlock the app screen with MPIN',
-      body: docBody(mpinUnlockSchema),
       security: secured,
+      body: mpinUnlockBody,
+      response: { 200: responses.unlock, ...errorResponses },
     },
-    preHandler: [fastify.authenticate, validate(mpinUnlockSchema)],
-    handler: authController.unlockMpin,
+    handler: controller.unlockMpin,
   });
 
   fastify.post('/logout', {
@@ -108,18 +110,21 @@ async function authRoutes(fastify) {
       tags: ['Auth'],
       summary: 'Revoke one refresh token',
       description: 'Send `refreshToken` in the body or as a `refreshToken` cookie.',
+      body: refreshTokenBody,
+      response: { 200: responses.loggedOut, ...errorResponses },
     },
-    handler: authController.logout,
+    handler: controller.logout,
   });
 
   fastify.post('/logout-all', {
+    onRequest: [fastify.authenticate],
     schema: {
       tags: ['Auth'],
       summary: 'Revoke every refresh token of the current user',
       security: secured,
+      response: { 200: responses.loggedOut, ...errorResponses },
     },
-    preHandler: [fastify.authenticate],
-    handler: authController.logoutAll,
+    handler: controller.logoutAll,
   });
 }
 

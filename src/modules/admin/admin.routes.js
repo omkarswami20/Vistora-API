@@ -1,40 +1,20 @@
-const adminController = require('./admin.controller');
-const { suspendUserSchema } = require('./admin.validation');
-const validate = require('../../plugins/validate');
-const { docBody } = require('../../utils/zodDocs');
+const { userIdParams, suspendUserBody, suspendUserResponse } = require('./admin.schemas');
+const { errorResponses } = require('../../validators/common.validation');
 
-async function validateUserIdParam(request, reply) {
-  const rawId = request.params?.id;
-  const numericId = Number(rawId);
-
-  if (!rawId || Number.isNaN(numericId) || numericId <= 0 || !Number.isInteger(numericId)) {
-    return reply.code(400).send({
-      message: 'Invalid user ID. It must be a positive integer',
-    });
-  }
-}
-
-async function adminRoutes(fastify) {
+async function adminRoutes(fastify, { controller }) {
   fastify.patch('/users/:id/suspend', {
+    // Order matters: authenticate -> role check -> (then Fastify validates params + body).
+    onRequest: [fastify.authenticate, fastify.requireRole(['ADMIN'])],
     schema: {
       tags: ['Admin'],
       summary: 'Suspend or unsuspend a user (ADMIN only)',
       description: 'Suspending a user also revokes all of their refresh tokens.',
-      params: {
-        type: 'object',
-        properties: { id: { type: 'integer', minimum: 1, description: 'Target user ID' } },
-        required: ['id'],
-      },
-      body: docBody(suspendUserSchema),
       security: [{ bearerAuth: [] }],
+      params: userIdParams,
+      body: suspendUserBody,
+      response: { 200: suspendUserResponse, ...errorResponses },
     },
-    preHandler: [
-      fastify.authenticate,
-      fastify.requireRole(['ADMIN']),
-      validateUserIdParam,
-      validate(suspendUserSchema),
-    ],
-    handler: adminController.suspendUser,
+    handler: controller.suspendUser,
   });
 }
 
