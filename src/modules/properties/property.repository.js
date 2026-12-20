@@ -57,15 +57,16 @@ function createPropertyRepository(pg) {
       }
     },
 
-    // One property with its host, images and amenities in a single query (JSON_AGG).
+    // One ACTIVE property with its host's name, images and amenities in a single query (JSON_AGG).
+    // The host's email and mobile are deliberately NOT selected: this endpoint is public, so
+    // contact details must not be readable by anyone (scraping). Contact goes through bookings.
+    // Deactivated listings are not publicly readable by id either (404).
     // DISTINCT is required: joining images AND amenities multiplies the rows before aggregation.
     async findPropertyById(propertyId) {
       const { rows } = await pg.query(
         `SELECT
            p.*,
            u.name AS host_name,
-           u.email AS host_email,
-           u.mobile AS host_mobile,
            COALESCE(
              JSON_AGG(DISTINCT JSONB_BUILD_OBJECT('id', pi.id, 'url', pi.url))
              FILTER (WHERE pi.id IS NOT NULL), '[]'
@@ -79,7 +80,7 @@ function createPropertyRepository(pg) {
          LEFT JOIN property_images pi ON p.id = pi.property_id
          LEFT JOIN property_amenities pa ON p.id = pa.property_id
          LEFT JOIN amenities a ON pa.amenity_id = a.id
-         WHERE p.id = $1
+         WHERE p.id = $1 AND p.is_active = TRUE
          GROUP BY p.id, u.id`,
         [propertyId]
       );

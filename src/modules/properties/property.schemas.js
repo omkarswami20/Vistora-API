@@ -74,11 +74,10 @@ const propertyDetails = propertyRow.extend({
   amenities: z.array(amenity),
 });
 
-// Public detail page also shows who the host is.
+// Public detail page shows the host's name only. Never add contact details here: the endpoint
+// needs no login, and the serializer would then publish them to everyone.
 const publicPropertyDetails = propertyDetails.extend({
   host_name: z.string(),
-  host_email: z.string(),
-  host_mobile: z.string(),
 });
 
 const listItem = z.object({

@@ -333,8 +333,6 @@ curl -X GET http://localhost:5000/api/properties/1
     "is_active": true,
     "created_at": "2026-09-11T00:00:00.000Z",
     "host_name": "Demo Host",
-    "host_email": "host@vistora.com",
-    "host_mobile": "9000000001",
     "images": [
       {
         "id": 1,

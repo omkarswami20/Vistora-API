@@ -50,8 +50,6 @@ export interface Property {
   images: PropertyImage[];
   amenities?: Amenity[];
   host_name?: string;
-  host_email?: string;
-  host_mobile?: string;
 }
 
 export interface CreatePropertyPayload {
@@ -134,8 +132,6 @@ Used on the property details page (`/properties/:id`). Returns photos, amenities
     "is_active": true,
     "created_at": "2026-09-06T20:38:16.841Z",
     "host_name": "Demo Host",
-    "host_email": "host@vistora.com",
-    "host_mobile": "9000000001",
     "images": [
       {
         "id": 1,

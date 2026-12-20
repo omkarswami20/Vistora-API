@@ -30,6 +30,12 @@ async function createFakePg() {
     ],
     refreshTokens: [],
     usedOtpTickets: [],
+    properties: [
+      { id: 1, host_id: 2, title: 'Sea View Villa', description: null, location: 'Goa',
+        price_per_night: '8500.00', max_guests: 6, is_active: true, created_at: createdAt },
+      { id: 2, host_id: 2, title: 'Closed Cottage', description: null, location: 'Manali',
+        price_per_night: '3000.00', max_guests: 2, is_active: false, created_at: createdAt },
+    ],
     nextUserId: 4,
     failAll: false, // simulate the database being down
   };
@@ -129,6 +135,25 @@ async function createFakePg() {
     }
 
     if (/^DELETE FROM refresh_tokens WHERE expires_at/.test(q)) return rows([]);
+
+    // One property by id. The fake only does what the SQL says: it applies the is_active filter
+    // and returns the host's contact columns ONLY if the query asks for them, so these tests
+    // fail if someone re-adds host_email / host_mobile or drops the is_active condition.
+    if (/FROM properties p JOIN users u ON p.host_id = u.id/.test(q) && /WHERE p.id = \$1/.test(q)) {
+      const property = state.properties.find((x) => x.id === p1);
+      if (!property || (/p.is_active = TRUE/.test(q) && !property.is_active)) return rows([]);
+      const host = state.users.find((u) => u.id === property.host_id);
+      return rows([
+        {
+          ...property,
+          host_name: host.name,
+          ...(/host_email/.test(q) && { host_email: host.email }),
+          ...(/host_mobile/.test(q) && { host_mobile: host.mobile }),
+          images: [],
+          amenities: [],
+        },
+      ]);
+    }
 
     // Public property listing (no properties in the fake database)
     if (/FROM properties p LEFT JOIN property_images pi ON p.id = pi.property_id WHERE p.is_active/.test(q)) {
