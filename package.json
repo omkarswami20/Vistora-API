@@ -23,7 +23,7 @@
     "@fastify/helmet": "^13.2.0",
     "@fastify/rate-limit": "^10.3.0",
     "@fastify/swagger": "^9.5.1",
-    "@fastify/swagger-ui": "^5.2.3",
+    "@fastify/swagger-ui": "^6.1.5",
     "@neon/config": "^1.14.13",
     "@neon/env": "^2.1.16",
     "bcrypt": "^6.0.0",
