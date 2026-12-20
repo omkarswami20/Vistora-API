@@ -19,6 +19,36 @@ npm run check          # lint + format check + tests, the same as CI (tests need
 - Demo logins (development only): guest `9000000002`, host `9000000001`, admin `9000000000`.
   Fixed OTPs: guest `999999`, host `118899`, admin `55555`. MPIN `1234`. See `npm run seed`.
 
+## API overview
+
+Full request/response schemas are in Swagger UI (`/docs`, development).
+
+| Method and path | Access | Purpose |
+|---|---|---|
+| `GET /health`, `/health/database` | public | Liveness and database check |
+| `POST /api/auth/register` | public | Create a GUEST or HOST account |
+| `POST /api/auth/otp/request`, `/otp/verify` | public, rate limited | Login step 1. ADMIN gets tokens here; others get a 2-minute single-use `otpTicket` |
+| `POST /api/auth/mpin/set`, `/mpin/verify` | public (needs ticket) | Login step 2: set or enter the 4-digit MPIN, returns access and refresh tokens |
+| `POST /api/auth/refresh` | refresh token | Rotate the refresh token (each works once) |
+| `POST /api/auth/mpin/unlock` | logged in | Unlock the app screen with the MPIN |
+| `POST /api/auth/logout`, `/logout-all` | token / logged in | Revoke one or all sessions |
+| `GET /api/properties` | public | Browse active properties (paginated) |
+| `GET /api/properties/:id` | public | Property details (host name only, no contact data) |
+| `POST /api/properties` | HOST | List a property with images and amenities |
+| `GET /api/properties/my-properties` | HOST | The host's own listings |
+| `PATCH /api/admin/users/:id/suspend` | ADMIN | Suspend or unsuspend a user and revoke their sessions |
+
+## Security at a glance
+
+- Access tokens last 15 minutes, refresh tokens 7 days. Refresh tokens are stored hashed, rotate on
+  every use, and a replayed one revokes all sessions of that user.
+- Wrong OTP/MPIN attempts lock the account (default 5 failures, 15 minutes), on top of the per-IP rate limit.
+- OTP tickets are single use. MPINs are bcrypt-hashed. Suspension takes effect on the next request.
+- CORS is an allow-list (`CLIENT_URL`), Helmet headers are on, all SQL is parameterised, and 5xx
+  errors never leak details.
+- Fixed OTPs, `/docs` and demo seeding are development-only by default (fail closed in production).
+- Dependency audit and lint run in CI.
+
 ## Environment
 
 Declared and validated in `src/config/env.js`. The app refuses to start (with a clear list) if
