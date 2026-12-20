@@ -61,9 +61,9 @@ src/
       <f>.repository.js  the ONLY place with SQL for this feature
       <f>.schemas.js  Zod schemas: request bodies/params/query AND responses
 
-  utils/              appError.js . tokens.js (JWT + hashing) . otp.constants.js . banner.js
+  utils/              appError.js . tokens.js (JWT + hashing) . banner.js
   validators/         common.validation.js: shared Zod pieces (mobile, mpin, userSchema, errors)
-  db/                 migrate_users.js . migrate_properties.js . seed.js  (npm run migrate / seed)
+  db/                 migrate.js + migrations/NNN_*.sql . seed.js  (npm run migrate / seed)
 
 test/                 node:test suite, runs with NO database (fake pg)  ->  npm test
 docs/                 this file, the interview guide, product docs
@@ -183,11 +183,14 @@ register ──► otp/request ──► otp/verify ──┬─ ADMIN ───
 | **MPIN hashed with bcrypt (cost 10)** | A 4-digit PIN is low-entropy, so use a slow hash and rate-limit it |
 | **ADMIN cannot self-register** (`role` enum is GUEST/HOST) | Admin accounts are seeded only |
 | **OTP/MPIN routes limited to 5 req/min/IP** | Slows brute force. In-memory store: fine for one instance, use Redis for many |
+| **Per-account lockout**: wrong OTP/MPIN attempts are counted on the user row by one atomic `UPDATE`; `AUTH_MAX_FAILED_ATTEMPTS` (5) failures lock the account for `AUTH_LOCK_MINUTES` (15) with HTTP 429 | The IP limit alone is bypassed by rotating IPs, and a 4-digit MPIN has only 10,000 values. A correct login resets the counter |
+| **OTP ticket is single use**: its `jti` is inserted into `used_otp_tickets` (primary key) when it is exchanged | A ticket cannot be replayed to log in again or to overwrite the MPIN; parallel use has exactly one winner. A typo does not burn it (only a correct MPIN consumes it) |
+| **OTP step is an injected provider** (`modules/auth/otp`) | The fixed per-role OTPs are one provider, on outside production. In production they need an explicit `ALLOW_FIXED_OTP=true`; otherwise OTP login answers 503 (fails closed). A real SMS provider is a new file with `send(user)` / `verify(user, otp)` |
 
 ## 9. Database
 
 Tables: `users`, `refresh_tokens`, `properties`, `property_images`, `amenities`,
-`property_amenities`, `availability` (see `src/db/migrate_*.js`).
+`property_amenities`, `availability` (see `src/db/migrations/`, applied by `npm run migrate`).
 
 - Raw parameterized SQL only (`$1, $2`): values travel separately from the query text, which is what
   prevents SQL injection.
@@ -199,7 +202,11 @@ Tables: `users`, `refresh_tokens`, `properties`, `property_images`, `amenities`,
 - Pagination on the public list: `LIMIT $1 OFFSET $2`, capped at 100 by the Zod query schema.
 - Postgres unique-violation (`23505`) is mapped to HTTP 409 by the error handler.
 - Neon's `-pooler` host runs PgBouncer in transaction mode. That is why the code uses no
-  session-level features (advisory locks, `SET`, named prepared statements).
+  session-level features (`SET`, named prepared statements, session advisory locks).
+- **Migrations** (`src/db/migrate.js`): numbered files in `src/db/migrations`, applied once each,
+  in order, recorded in `schema_migrations`. One transaction per run (all or nothing) guarded by a
+  transaction-scoped advisory lock (works through PgBouncer). Never edit an applied file; add a new
+  one. `001`/`002` are idempotent, so databases made by the old scripts adopt the runner safely.
 
 ## 10. Configuration (`src/config/env.js`)
 
@@ -214,13 +221,19 @@ Tables: `users`, `refresh_tokens`, `properties`, `property_images`, `amenities`,
 | `CLIENT_URL` | no | | comma-separated browser origins for CORS (**set this when you deploy the frontend**) |
 | `TRUST_PROXY` | no | false | `true` behind a reverse proxy so rate limiting sees real client IPs |
 | `LOG_LEVEL` | no | info | `silent` ... `trace` |
-| `NODE_ENV` | no | development | `development` = pretty logs + dev OTP logging + localhost CORS origins |
+| `NODE_ENV` | no | development | `development` = pretty logs + dev OTP logging + localhost CORS origins. **Always set `production` when deploying** (a warning is printed if unset) |
+| `ALLOW_FIXED_OTP` | no | on outside production | fixed OTPs; in production only with an explicit `true` |
+| `DOCS_ENABLED` | no | on outside production | Swagger UI at `/docs` |
+| `PUBLIC_URL` | no | `http://localhost:PORT` | base URL shown in the docs |
+| `AUTH_MAX_FAILED_ATTEMPTS` / `AUTH_LOCK_MINUTES` | no | 5 / 15 | account lockout policy |
 
-A missing or malformed variable stops startup with a readable list of every problem.
+A missing or malformed variable stops startup with a readable list of every problem. Valid but
+risky settings (no DB TLS, no proxy trust, empty CORS list in production, ...) print a warning.
 
 ## 11. Testing strategy
 
-`npm test` (Node's built-in runner, no extra dependency). 37 tests, about one second, no database:
+`npm test` (Node's built-in runner, no extra dependency). About 65 tests, a few seconds, no database.
+`npm run check` = lint + format check + tests (this is what CI runs):
 
 - The real app is built with `buildApp({ config, pg: fakePg })`.
 - `test/helpers/fake-pg.js` is a small in-memory database that understands the SQL the repositories
@@ -258,15 +271,21 @@ integration test against a real database (Testcontainers or a Neon branch).
 | Removed | the `/testBody` debug route |
 | Added | `helmet` security headers, `/docs` Swagger UI |
 
-## 14. Known gaps (be honest about these)
+## 14. Known gaps and accepted trade-offs
 
-- OTPs are fixed per role and only logged in development: no SMS provider yet. Never ship that.
-- `GET /api/properties/:id` is public and includes the host's email and mobile. That is a privacy
-  decision to revisit.
-- MPIN is only 4 digits: protection relies on rate limiting (per IP) plus the OTP ticket. A
-  per-account lockout would be stronger.
-- Rate-limit counters live in memory (one instance). Use Redis for several instances.
-- Migrations are plain `CREATE TABLE IF NOT EXISTS` scripts with no version table.
-- Plain JavaScript: no compile-time types (Zod gives runtime safety at the edges; JSDoc or
-  TypeScript would add static checks).
-- No CI pipeline, Dockerfile or real-database integration tests yet.
+Closed since the first version: fixed OTPs now fail closed in production, per-account lockout,
+single-use OTP tickets, public property details no longer leak host contact data or inactive
+listings, versioned migrations, ESLint/Prettier with layering rules, CI, `/docs` off in production.
+
+Still open (see `docs/DECISIONS.md` for the reasoning and the planned fix):
+
+- **No real OTP delivery yet.** Production OTP login is disabled until an SMS provider is added.
+- Rate-limit counters live in memory (one instance, reset on restart). Use Redis for several instances.
+- User enumeration: `/otp/request` answers 404 for an unknown mobile and `/register` 409 for an
+  existing one. Kept because the frontend relies on these responses.
+- Refresh-token reuse detection revokes every session; two tabs refreshing at the same instant can
+  log a user out.
+- A 4-digit MPIN is weak against an offline attack if the database leaks (bcrypt only slows it).
+- Plain JavaScript: no compile-time types (Zod covers the edges; JSDoc/TypeScript would add more).
+- No Dockerfile and no real-database integration tests (the migration SQL and the SQL in the
+  repositories are only exercised against the fake database).
