@@ -26,6 +26,10 @@ const envSchema = z.object({
   CLIENT_URL: z.string().optional(),
   // Set to true when running behind a reverse proxy / load balancer so the real client IP is used
   TRUST_PROXY: boolFromString.default(false),
+
+  // Fixed per-role OTPs (see modules/auth/otp). On by default outside production, OFF in
+  // production unless you set ALLOW_FIXED_OTP=true on purpose (e.g. for a demo environment).
+  ALLOW_FIXED_OTP: boolFromString.optional(),
 });
 
 function loadConfig(env = process.env, { loadDotenv = true } = {}) {
@@ -47,6 +51,7 @@ function loadConfig(env = process.env, { loadDotenv = true } = {}) {
   return {
     ...config,
     isProduction: config.NODE_ENV === 'production',
+    fixedOtpEnabled: config.ALLOW_FIXED_OTP ?? config.NODE_ENV !== 'production',
     // Browser origins allowed to call the API (CORS allow-list)
     corsOrigins: [
       ...(config.CLIENT_URL ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),

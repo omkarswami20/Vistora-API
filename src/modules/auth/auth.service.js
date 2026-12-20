@@ -1,12 +1,11 @@
 const bcrypt = require('bcrypt');
 const AppError = require('../../utils/appError');
-const { OTP_BY_ROLE } = require('../../utils/otp.constants');
 
 const MPIN_SALT_ROUNDS = 10;
 
 // Service = business rules. It knows nothing about HTTP (no request / reply) and nothing about
 // SQL; it only talks to the repository and the token helper it is given (dependency injection).
-function createAuthService({ authRepository, tokens, config, logger }) {
+function createAuthService({ authRepository, tokens, otpProvider }) {
   const sanitizeUser = (user) => {
     const { mpin_hash, ...safe } = user;
     return safe;
@@ -74,10 +73,7 @@ function createAuthService({ authRepository, tokens, config, logger }) {
     async requestOtp({ mobile }) {
       const user = await getActiveUserByMobile(mobile);
 
-      // Development only: there is no SMS provider yet, so the OTP is logged instead of sent.
-      if (!config.isProduction) {
-        logger.info({ mobile: user.mobile, role: user.role, otp: OTP_BY_ROLE[user.role] }, 'DEV OTP');
-      }
+      await otpProvider.send(user);
 
       return { otpSent: true, role: user.role };
     },
@@ -85,7 +81,7 @@ function createAuthService({ authRepository, tokens, config, logger }) {
     async verifyOtp({ mobile, otp }) {
       const user = await getActiveUserByMobile(mobile);
 
-      if (otp !== OTP_BY_ROLE[user.role]) {
+      if (!(await otpProvider.verify(user, otp))) {
         throw new AppError('Invalid OTP', 400);
       }
 

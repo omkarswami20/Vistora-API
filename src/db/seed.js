@@ -2,9 +2,18 @@ const bcrypt = require('bcrypt');
 const { loadConfig } = require('../config/env');
 const { createPool } = require('../config/db');
 
-const pool = createPool(loadConfig());
+const config = loadConfig();
+const pool = createPool(config);
 
 async function seed() {
+  // The demo accounts have well-known mobiles, MPIN 1234 and fixed OTPs, including an ADMIN.
+  // Seeding them into a production database would hand out an admin login, so refuse.
+  if (config.isProduction && !config.fixedOtpEnabled) {
+    console.error('Refusing to seed demo accounts in production (they use well-known credentials).');
+    await pool.end();
+    process.exit(1);
+  }
+
   try {
     const saltRounds = 10;
     const defaultMpinHash = await bcrypt.hash('1234', saltRounds);

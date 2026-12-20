@@ -2,6 +2,7 @@ const createAuthRepository = require('./auth.repository');
 const createAuthService = require('./auth.service');
 const createAuthController = require('./auth.controller');
 const authRoutes = require('./auth.routes');
+const createOtpProvider = require('./otp');
 
 // Composition root of the auth module: build the layers from the inside out and wire them
 // together. Everything the module needs comes from the Fastify instance (dependency injection):
@@ -12,8 +13,7 @@ async function authModule(fastify) {
   const authService = createAuthService({
     authRepository,
     tokens: fastify.tokens,
-    config: fastify.config,
-    logger: fastify.log,
+    otpProvider: createOtpProvider({ config: fastify.config, logger: fastify.log }),
   });
 
   // Housekeeping: delete expired refresh tokens hourly (skipped in tests).
