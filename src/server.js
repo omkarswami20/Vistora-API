@@ -9,10 +9,8 @@ async function startServer() {
     // Throws a readable error if any environment variable is missing or invalid.
     const config = loadConfig();
 
-    // NODE_ENV defaults to "development" (convenient locally), so a deployment that forgets to
-    // set it would run with development behaviour. Say so loudly instead of staying silent.
-    if (!process.env.NODE_ENV) {
-      console.warn('WARNING: NODE_ENV is not set, assuming "development". Set NODE_ENV=production when deploying.');
+    for (const warning of config.warnings) {
+      console.warn(`WARNING: ${warning}`);
     }
 
     app = await buildApp({ config });

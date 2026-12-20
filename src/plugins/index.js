@@ -6,7 +6,10 @@ async function plugins(fastify, opts) {
   await fastify.register(require('./security'));
   await fastify.register(require('./db'), { pg: opts.pg });
   await fastify.register(require('./auth'));
-  await fastify.register(require('./swagger'));
+  // /docs is off in production unless DOCS_ENABLED=true (see config/env.js).
+  if (fastify.config.docsEnabled) {
+    await fastify.register(require('./swagger'));
+  }
 }
 
 // fp() so everything above (decorators like fastify.pg / fastify.authenticate, the error

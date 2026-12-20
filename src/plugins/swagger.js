@@ -18,7 +18,7 @@ async function swaggerPlugin(fastify) {
           '`/api/auth/mpin/set` or `/api/auth/mpin/verify` -> use `accessToken` with the **Authorize** button.',
         version: '2.0.0',
       },
-      servers: [{ url: `http://localhost:${fastify.config.PORT}` }],
+      servers: [{ url: fastify.config.PUBLIC_URL ?? `http://localhost:${fastify.config.PORT}` }],
       tags: [
         { name: 'Auth', description: 'Registration, OTP + MPIN login, token refresh, logout' },
         { name: 'Properties', description: 'Browse and manage property listings' },

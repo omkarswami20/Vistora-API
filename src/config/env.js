@@ -27,6 +27,12 @@ const envSchema = z.object({
   // Set to true when running behind a reverse proxy / load balancer so the real client IP is used
   TRUST_PROXY: boolFromString.default(false),
 
+  // Swagger UI at /docs. On outside production, OFF in production unless DOCS_ENABLED=true:
+  // a public, try-it-out API map is a gift to attackers.
+  DOCS_ENABLED: boolFromString.optional(),
+  // Public base URL shown in the docs (e.g. https://api.example.com). Defaults to localhost.
+  PUBLIC_URL: z.string().url().optional(),
+
   // Brute-force protection: after this many wrong OTP / MPIN attempts the account is locked.
   AUTH_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(1).default(5),
   AUTH_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
@@ -51,17 +57,54 @@ function loadConfig(env = process.env, { loadDotenv = true } = {}) {
   }
 
   const config = result.data;
+  const isProduction = config.NODE_ENV === 'production';
+
+  // CORS allow-list: configured origins, plus the usual dev servers outside production.
+  const corsOrigins = [
+    ...(config.CLIENT_URL ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
+    ...(isProduction ? [] : ['http://localhost:5173', 'http://localhost:3000']),
+  ];
 
   return {
     ...config,
-    isProduction: config.NODE_ENV === 'production',
-    fixedOtpEnabled: config.ALLOW_FIXED_OTP ?? config.NODE_ENV !== 'production',
-    // Browser origins allowed to call the API (CORS allow-list)
-    corsOrigins: [
-      ...(config.CLIENT_URL ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
-      ...(config.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://localhost:3000']),
-    ],
+    isProduction,
+    fixedOtpEnabled: config.ALLOW_FIXED_OTP ?? !isProduction,
+    docsEnabled: config.DOCS_ENABLED ?? !isProduction,
+    corsOrigins,
+    warnings: collectWarnings(env, config, { isProduction, corsOrigins }),
   };
+}
+
+// Settings that are valid but probably a mistake. They never stop the app (some are legitimate);
+// server.js prints them at startup so they are seen instead of discovered during an incident.
+function collectWarnings(env, config, { isProduction, corsOrigins }) {
+  const warnings = [];
+
+  if (!env.NODE_ENV) {
+    warnings.push('NODE_ENV is not set, assuming "development". Set NODE_ENV=production when deploying.');
+  }
+  if (isProduction) {
+    if (!config.DB_SSL) {
+      warnings.push('DB_SSL is false in production: database traffic is not encrypted.');
+    }
+    if (!config.TRUST_PROXY) {
+      warnings.push(
+        'TRUST_PROXY is false in production: behind a load balancer every client shares one IP, ' +
+          'so rate limiting treats them as one user. Set TRUST_PROXY=true if you are behind a proxy.'
+      );
+    }
+    if (corsOrigins.length === 0) {
+      warnings.push('CLIENT_URL is empty in production: browsers will be blocked by CORS.');
+    }
+    if (config.ALLOW_FIXED_OTP) {
+      warnings.push('ALLOW_FIXED_OTP=true in production: anyone can log in with the fixed OTPs.');
+    }
+    if (config.DOCS_ENABLED) {
+      warnings.push('DOCS_ENABLED=true in production: the API map at /docs is public.');
+    }
+  }
+
+  return warnings;
 }
 
 module.exports = { loadConfig };

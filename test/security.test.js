@@ -152,3 +152,45 @@ describe('configuration', () => {
     );
   });
 });
+
+describe('production hardening', () => {
+  it('serves no Swagger UI in production by default, and does with DOCS_ENABLED=true', async () => {
+    const off = await buildTestApp({ NODE_ENV: 'production' });
+    assert.equal((await off.app.inject({ method: 'GET', url: '/docs/' })).statusCode, 404);
+    assert.equal((await off.app.inject({ method: 'GET', url: '/docs/json' })).statusCode, 404);
+    await off.app.close();
+
+    const on = await buildTestApp({ NODE_ENV: 'production', DOCS_ENABLED: 'true' });
+    assert.equal((await on.app.inject({ method: 'GET', url: '/docs/json' })).statusCode, 200);
+    await on.app.close();
+  });
+
+  it('warns about risky production settings but starts anyway', () => {
+    const { loadConfig } = require('../src/config/env');
+    const env = {
+      NODE_ENV: 'production',
+      DB_HOST: 'h', DB_NAME: 'n', DB_USER: 'u', DB_PASSWORD: 'p',
+      JWT_SECRET: 'test-secret-that-is-long-enough',
+    };
+
+    const risky = loadConfig(env, { loadDotenv: false }).warnings.join('\n');
+    assert.match(risky, /DB_SSL is false/);
+    assert.match(risky, /TRUST_PROXY is false/);
+    assert.match(risky, /CLIENT_URL is empty/);
+
+    const safe = loadConfig(
+      { ...env, DB_SSL: 'true', TRUST_PROXY: 'true', CLIENT_URL: 'https://app.example.com' },
+      { loadDotenv: false }
+    );
+    assert.deepEqual(safe.warnings, []);
+  });
+
+  it('warns when NODE_ENV is not set', () => {
+    const { loadConfig } = require('../src/config/env');
+    const config = loadConfig(
+      { DB_HOST: 'h', DB_NAME: 'n', DB_USER: 'u', DB_PASSWORD: 'p', JWT_SECRET: 'test-secret-that-is-long-enough' },
+      { loadDotenv: false }
+    );
+    assert.match(config.warnings.join('\n'), /NODE_ENV is not set/);
+  });
+});
