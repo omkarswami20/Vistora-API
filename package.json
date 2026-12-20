@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "migrate": "node src/db/migrate_users.js && node src/db/migrate_properties.js",
+    "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
     "test": "node --test \"test/**/*.test.js\""
   },

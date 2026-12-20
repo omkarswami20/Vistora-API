@@ -1,10 +1,4 @@
-const { loadConfig } = require('../config/env');
-const { createPool } = require('../config/db');
-
-const pool = createPool(loadConfig());
-
-// Must run BEFORE migrate_properties.js (properties.host_id references users.id).
-const sql = `
+-- users and refresh_tokens. Must run before 002 (properties.host_id references users.id).
 -- 1. USERS TABLE
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
@@ -29,18 +23,3 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_token ON refresh_tokens(token);
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user_id ON refresh_tokens(user_id);
-`;
-
-async function runMigration() {
-  try {
-    console.log('⏳ Running users / refresh_tokens migration...');
-    await pool.query(sql);
-    console.log('✅ users and refresh_tokens tables are ready!');
-    process.exit(0);
-  } catch (err) {
-    console.error('❌ Migration failed:', err.message);
-    process.exit(1);
-  }
-}
-
-runMigration();

@@ -1,9 +1,4 @@
-const { loadConfig } = require('../config/env');
-const { createPool } = require('../config/db');
-
-const pool = createPool(loadConfig());
-
-const sql = `
+-- properties, images, amenities, availability, starter amenities.
 -- 1. PROPERTIES TABLE
 CREATE TABLE IF NOT EXISTS properties (
   id SERIAL PRIMARY KEY,
@@ -64,18 +59,3 @@ INSERT INTO amenities (name) VALUES
   ('Dedicated Workspace'),
   ('Washing Machine')
 ON CONFLICT (name) DO NOTHING;
-`;
-
-async function runMigration() {
-  try {
-    console.log('⏳ Running property tables migration...');
-    await pool.query(sql);
-    console.log('✅ Property tables and starter amenities created successfully!');
-    process.exit(0);
-  } catch (err) {
-    console.error('❌ Migration failed:', err.message);
-    process.exit(1);
-  }
-}
-
-runMigration();
