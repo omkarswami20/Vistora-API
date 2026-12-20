@@ -23,11 +23,9 @@ function createTokens(secret) {
     REFRESH_TTL_MS: REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000,
 
     signAccess(user) {
-      return jwt.sign(
-        { userId: user.id, mobile: user.mobile, role: user.role },
-        keys.access,
-        { expiresIn: ACCESS_TTL }
-      );
+      return jwt.sign({ userId: user.id, mobile: user.mobile, role: user.role }, keys.access, {
+        expiresIn: ACCESS_TTL,
+      });
     },
 
     // jwtid makes every refresh token unique, even if two are issued in the same second.
@@ -43,7 +41,7 @@ function createTokens(secret) {
       return jwt.sign(
         { userId: user.id, mobile: user.mobile, role: user.role, purpose: 'OTP_VERIFIED' },
         keys.otp,
-        { expiresIn: OTP_TICKET_TTL, jwtid: crypto.randomUUID() }
+        { expiresIn: OTP_TICKET_TTL, jwtid: crypto.randomUUID() },
       );
     },
 

@@ -67,10 +67,7 @@ async function authPlugin(fastify) {
       }
 
       if (!allowedRoles.includes(request.user.role)) {
-        throw new AppError(
-          `Forbidden: Access restricted to [${allowedRoles.join(', ')}]`,
-          403
-        );
+        throw new AppError(`Forbidden: Access restricted to [${allowedRoles.join(', ')}]`, 403);
       }
     };
   });

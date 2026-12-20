@@ -40,11 +40,21 @@ function printServerBanner({ port = 5000, connectedAt = null, env = 'development
     row(`   ${dot} ${label('Environment:')}   ${env}`),
     row(),
     row(`   ${label('Mounted Modules:')}`),
-    row(`     ${c.dim}├──${c.reset} 🔐 Auth        ${c.dim}->${c.reset} ${c.yellow}/api/auth${c.reset}`),
-    row(`     ${c.dim}├──${c.reset} 🏡 Properties  ${c.dim}->${c.reset} ${c.yellow}/api/properties${c.reset}`),
-    row(`     ${c.dim}├──${c.reset} 🛡️  Admin       ${c.dim}->${c.reset} ${c.yellow}/api/admin${c.reset}`),
-    row(`     ${c.dim}├──${c.reset} 📖 Docs        ${c.dim}->${c.reset} ${c.yellow}/docs${c.reset}`),
-    row(`     ${c.dim}└──${c.reset} 🩺 Health      ${c.dim}->${c.reset} ${c.yellow}/health${c.reset}`),
+    row(
+      `     ${c.dim}├──${c.reset} 🔐 Auth        ${c.dim}->${c.reset} ${c.yellow}/api/auth${c.reset}`,
+    ),
+    row(
+      `     ${c.dim}├──${c.reset} 🏡 Properties  ${c.dim}->${c.reset} ${c.yellow}/api/properties${c.reset}`,
+    ),
+    row(
+      `     ${c.dim}├──${c.reset} 🛡️  Admin       ${c.dim}->${c.reset} ${c.yellow}/api/admin${c.reset}`,
+    ),
+    row(
+      `     ${c.dim}├──${c.reset} 📖 Docs        ${c.dim}->${c.reset} ${c.yellow}/docs${c.reset}`,
+    ),
+    row(
+      `     ${c.dim}└──${c.reset} 🩺 Health      ${c.dim}->${c.reset} ${c.yellow}/health${c.reset}`,
+    ),
     row(),
     `${c.cyan}  ╚${line}╝${c.reset}`,
   ];

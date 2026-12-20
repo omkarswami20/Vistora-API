@@ -31,17 +31,41 @@ async function createFakePg() {
     refreshTokens: [],
     usedOtpTickets: [],
     properties: [
-      { id: 1, host_id: 2, title: 'Sea View Villa', description: null, location: 'Goa',
-        price_per_night: '8500.00', max_guests: 6, is_active: true, created_at: createdAt },
-      { id: 2, host_id: 2, title: 'Closed Cottage', description: null, location: 'Manali',
-        price_per_night: '3000.00', max_guests: 2, is_active: false, created_at: createdAt },
+      {
+        id: 1,
+        host_id: 2,
+        title: 'Sea View Villa',
+        description: null,
+        location: 'Goa',
+        price_per_night: '8500.00',
+        max_guests: 6,
+        is_active: true,
+        created_at: createdAt,
+      },
+      {
+        id: 2,
+        host_id: 2,
+        title: 'Closed Cottage',
+        description: null,
+        location: 'Manali',
+        price_per_night: '3000.00',
+        max_guests: 2,
+        is_active: false,
+        created_at: createdAt,
+      },
     ],
     nextUserId: 4,
     failAll: false, // simulate the database being down
   };
 
   const publicColumns = ({ id, name, email, mobile, role, is_verified, created_at }) => ({
-    id, name, email, mobile, role, is_verified, created_at,
+    id,
+    name,
+    email,
+    mobile,
+    role,
+    is_verified,
+    created_at,
   });
 
   async function query(sql, params = []) {
@@ -55,12 +79,18 @@ async function createFakePg() {
 
     if (/^SELECT NOW\(\)/.test(q)) return rows([{ connected_at: new Date() }]);
 
-    if (/FROM users WHERE mobile = \$1/.test(q)) return rows(state.users.filter((u) => u.mobile === p1));
-    if (/FROM users WHERE email = \$1/.test(q)) return rows(state.users.filter((u) => u.email === p1));
+    if (/FROM users WHERE mobile = \$1/.test(q))
+      return rows(state.users.filter((u) => u.mobile === p1));
+    if (/FROM users WHERE email = \$1/.test(q))
+      return rows(state.users.filter((u) => u.email === p1));
     if (/FROM users WHERE id = \$1/.test(q)) return rows(state.users.filter((u) => u.id === p1));
 
     if (/^INSERT INTO users/.test(q)) {
-      const user = makeUser(state.nextUserId++, p1, p3, p4, { email: p2, mpin_hash: null, is_verified: false });
+      const user = makeUser(state.nextUserId++, p1, p3, p4, {
+        email: p2,
+        mpin_hash: null,
+        is_verified: false,
+      });
       state.users.push(user);
       return rows([publicColumns(user)]);
     }
@@ -116,7 +146,9 @@ async function createFakePg() {
     }
 
     if (/^DELETE FROM refresh_tokens WHERE token = \$1 AND expires_at > NOW\(\)/.test(q)) {
-      const index = state.refreshTokens.findIndex((t) => t.token === p1 && t.expires_at > new Date());
+      const index = state.refreshTokens.findIndex(
+        (t) => t.token === p1 && t.expires_at > new Date(),
+      );
       if (index === -1) return rows([]);
       const [removed] = state.refreshTokens.splice(index, 1);
       return rows([{ user_id: removed.user_id }]);
@@ -139,7 +171,10 @@ async function createFakePg() {
     // One property by id. The fake only does what the SQL says: it applies the is_active filter
     // and returns the host's contact columns ONLY if the query asks for them, so these tests
     // fail if someone re-adds host_email / host_mobile or drops the is_active condition.
-    if (/FROM properties p JOIN users u ON p.host_id = u.id/.test(q) && /WHERE p.id = \$1/.test(q)) {
+    if (
+      /FROM properties p JOIN users u ON p.host_id = u.id/.test(q) &&
+      /WHERE p.id = \$1/.test(q)
+    ) {
       const property = state.properties.find((x) => x.id === p1);
       if (!property || (/p.is_active = TRUE/.test(q) && !property.is_active)) return rows([]);
       const host = state.users.find((u) => u.id === property.host_id);
@@ -156,7 +191,11 @@ async function createFakePg() {
     }
 
     // Public property listing (no properties in the fake database)
-    if (/FROM properties p LEFT JOIN property_images pi ON p.id = pi.property_id WHERE p.is_active/.test(q)) {
+    if (
+      /FROM properties p LEFT JOIN property_images pi ON p.id = pi.property_id WHERE p.is_active/.test(
+        q,
+      )
+    ) {
       return rows([]);
     }
 

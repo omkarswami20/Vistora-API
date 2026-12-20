@@ -9,7 +9,9 @@ async function seed() {
   // The demo accounts have well-known mobiles, MPIN 1234 and fixed OTPs, including an ADMIN.
   // Seeding them into a production database would hand out an admin login, so refuse.
   if (config.isProduction && !config.fixedOtpEnabled) {
-    console.error('Refusing to seed demo accounts in production (they use well-known credentials).');
+    console.error(
+      'Refusing to seed demo accounts in production (they use well-known credentials).',
+    );
     await pool.end();
     process.exit(1);
   }
@@ -20,7 +22,7 @@ async function seed() {
 
     // 1. Seed / Update Admin
     const adminCheck = await pool.query(
-      "SELECT id FROM users WHERE mobile = '9000000000' OR role = 'ADMIN'"
+      "SELECT id FROM users WHERE mobile = '9000000000' OR role = 'ADMIN'",
     );
     if (adminCheck.rows.length === 0) {
       await pool.query(`
@@ -33,14 +35,12 @@ async function seed() {
     }
 
     // 2. Seed / Update Demo Host (PRD: 9000000001, plus existing 9876543211)
-    const hostCheck = await pool.query(
-      "SELECT id FROM users WHERE mobile = '9000000001'"
-    );
+    const hostCheck = await pool.query("SELECT id FROM users WHERE mobile = '9000000001'");
     if (hostCheck.rows.length === 0) {
       await pool.query(
         `INSERT INTO users (name, email, mobile, role, is_verified, mpin_hash)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        ['Demo Host', 'host@vistora.com', '9000000001', 'HOST', true, defaultMpinHash]
+        ['Demo Host', 'host@vistora.com', '9000000001', 'HOST', true, defaultMpinHash],
       );
       console.log('✅ Demo Host seeded: mobile 9000000001 | OTP 118899 | MPIN 1234');
     }
@@ -48,18 +48,16 @@ async function seed() {
     // Also reset MPIN for 9876543211 (Test Host) to 1234
     await pool.query(
       "UPDATE users SET mpin_hash = $1, is_verified = true WHERE mobile = '9876543211'",
-      [defaultMpinHash]
+      [defaultMpinHash],
     );
 
     // 3. Seed / Update Demo Guest (PRD: 9000000002, plus existing 9811002201 and 9876543210)
-    const guestCheck = await pool.query(
-      "SELECT id FROM users WHERE mobile = '9000000002'"
-    );
+    const guestCheck = await pool.query("SELECT id FROM users WHERE mobile = '9000000002'");
     if (guestCheck.rows.length === 0) {
       await pool.query(
         `INSERT INTO users (name, email, mobile, role, is_verified, mpin_hash)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        ['Demo Guest', 'guest@vistora.com', '9000000002', 'GUEST', true, defaultMpinHash]
+        ['Demo Guest', 'guest@vistora.com', '9000000002', 'GUEST', true, defaultMpinHash],
       );
       console.log('✅ Demo Guest seeded: mobile 9000000002 | OTP 999999 | MPIN 1234');
     }
@@ -67,7 +65,7 @@ async function seed() {
     // Also reset MPIN for 9811002201 (Sameer Guest) & 9876543210 (Test Guest) to 1234
     await pool.query(
       "UPDATE users SET mpin_hash = $1, is_verified = true WHERE mobile IN ('9811002201', '9876543210')",
-      [defaultMpinHash]
+      [defaultMpinHash],
     );
 
     console.log('\n🎉 All demo accounts synced with MPIN 1234!');

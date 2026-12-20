@@ -39,7 +39,7 @@ async function buildApp({ config = loadConfig(), pg } = {}) {
       const status = reply.statusCode;
       const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
       request.log[level](
-        `${request.method} ${request.url.split('?')[0]} ${status} ${Math.round(reply.elapsedTime)}ms`
+        `${request.method} ${request.url.split('?')[0]} ${status} ${Math.round(reply.elapsedTime)}ms`,
       );
     }
     done();

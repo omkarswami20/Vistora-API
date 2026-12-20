@@ -15,7 +15,7 @@ function createPropertyService({ propertyRepository }) {
           max_guests: fields.max_guests,
         },
         images,
-        amenityIds
+        amenityIds,
       );
     },
 

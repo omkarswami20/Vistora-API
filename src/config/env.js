@@ -3,9 +3,7 @@ const { z } = require('zod');
 // Every environment variable the app reads is declared (and validated) here, once.
 // The app refuses to start if something is missing or malformed, instead of failing
 // later with a confusing error in the middle of a request.
-const boolFromString = z
-  .enum(['true', 'false'])
-  .transform((value) => value === 'true');
+const boolFromString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -61,7 +59,10 @@ function loadConfig(env = process.env, { loadDotenv = true } = {}) {
 
   // CORS allow-list: configured origins, plus the usual dev servers outside production.
   const corsOrigins = [
-    ...(config.CLIENT_URL ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
+    ...(config.CLIENT_URL ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
     ...(isProduction ? [] : ['http://localhost:5173', 'http://localhost:3000']),
   ];
 
@@ -81,7 +82,9 @@ function collectWarnings(env, config, { isProduction, corsOrigins }) {
   const warnings = [];
 
   if (!env.NODE_ENV) {
-    warnings.push('NODE_ENV is not set, assuming "development". Set NODE_ENV=production when deploying.');
+    warnings.push(
+      'NODE_ENV is not set, assuming "development". Set NODE_ENV=production when deploying.',
+    );
   }
   if (isProduction) {
     if (!config.DB_SSL) {
@@ -90,7 +93,7 @@ function collectWarnings(env, config, { isProduction, corsOrigins }) {
     if (!config.TRUST_PROXY) {
       warnings.push(
         'TRUST_PROXY is false in production: behind a load balancer every client shares one IP, ' +
-          'so rate limiting treats them as one user. Set TRUST_PROXY=true if you are behind a proxy.'
+          'so rate limiting treats them as one user. Set TRUST_PROXY=true if you are behind a proxy.',
       );
     }
     if (corsOrigins.length === 0) {

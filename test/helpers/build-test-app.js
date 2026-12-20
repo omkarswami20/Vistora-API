@@ -25,7 +25,11 @@ async function buildTestApp(envOverrides = {}) {
 // Runs the real login flow (OTP request -> OTP verify -> MPIN verify) and returns the tokens.
 async function login(app, mobile, otp) {
   await app.inject({ method: 'POST', url: '/api/auth/otp/request', payload: { mobile } });
-  const verified = await app.inject({ method: 'POST', url: '/api/auth/otp/verify', payload: { mobile, otp } });
+  const verified = await app.inject({
+    method: 'POST',
+    url: '/api/auth/otp/verify',
+    payload: { mobile, otp },
+  });
   const { otpTicket } = verified.json();
   const session = await app.inject({
     method: 'POST',

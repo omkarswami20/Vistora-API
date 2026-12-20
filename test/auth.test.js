@@ -16,14 +16,26 @@ describe('auth: registration', () => {
 
     assert.equal(res.statusCode, 400);
     assert.equal(res.json().message, 'Validation failed');
-    assert.deepEqual(res.json().errors.map((e) => e.field).sort(), ['email', 'mobile', 'name']);
+    assert.deepEqual(
+      res
+        .json()
+        .errors.map((e) => e.field)
+        .sort(),
+      ['email', 'mobile', 'name'],
+    );
   });
 
   it('rejects unknown fields (strict schema)', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/auth/register',
-      payload: { name: 'Omkar', email: 'o@test.com', mobile: '9999999999', role: 'ADMIN', hack: true },
+      payload: {
+        name: 'Omkar',
+        email: 'o@test.com',
+        mobile: '9999999999',
+        role: 'ADMIN',
+        hack: true,
+      },
     });
 
     assert.equal(res.statusCode, 400);

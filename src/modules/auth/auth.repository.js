@@ -19,7 +19,7 @@ function createAuthRepository(pg) {
         `INSERT INTO users (name, email, mobile, role)
          VALUES ($1, $2, $3, $4)
          RETURNING id, name, email, mobile, role, is_verified, created_at`,
-        [name, email, mobile, role]
+        [name, email, mobile, role],
       );
     },
 
@@ -39,7 +39,7 @@ function createAuthRepository(pg) {
       return one(
         `UPDATE users SET is_verified = TRUE WHERE id = $1
          RETURNING id, name, email, mobile, role, is_verified`,
-        [userId]
+        [userId],
       );
     },
 
@@ -47,7 +47,7 @@ function createAuthRepository(pg) {
       return one(
         `UPDATE users SET mpin_hash = $1 WHERE id = $2
          RETURNING id, name, email, mobile, role, is_verified, created_at`,
-        [mpinHash, userId]
+        [mpinHash, userId],
       );
     },
 
@@ -61,7 +61,7 @@ function createAuthRepository(pg) {
            locked_until = CASE WHEN failed_attempts + 1 >= $2 THEN $3 ELSE locked_until END
          WHERE id = $1
          RETURNING failed_attempts, locked_until`,
-        [userId, maxAttempts, lockUntil]
+        [userId, maxAttempts, lockUntil],
       );
     },
 
@@ -69,7 +69,7 @@ function createAuthRepository(pg) {
       await pg.query(
         `UPDATE users SET failed_attempts = 0, locked_until = NULL
          WHERE id = $1 AND (failed_attempts <> 0 OR locked_until IS NOT NULL)`,
-        [userId]
+        [userId],
       );
     },
 
@@ -80,7 +80,7 @@ function createAuthRepository(pg) {
         `INSERT INTO used_otp_tickets (jti, expires_at) VALUES ($1, $2)
          ON CONFLICT (jti) DO NOTHING
          RETURNING jti`,
-        [jti, expiresAt]
+        [jti, expiresAt],
       );
     },
 
@@ -94,7 +94,7 @@ function createAuthRepository(pg) {
         `INSERT INTO refresh_tokens (user_id, token, expires_at)
          VALUES ($1, $2, $3)
          RETURNING id`,
-        [userId, tokenHash, expiresAt]
+        [userId, tokenHash, expiresAt],
       );
     },
 
@@ -105,7 +105,7 @@ function createAuthRepository(pg) {
         `DELETE FROM refresh_tokens
          WHERE token = $1 AND expires_at > NOW()
          RETURNING user_id`,
-        [tokenHash]
+        [tokenHash],
       );
     },
 

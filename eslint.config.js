@@ -57,8 +57,10 @@ module.exports = [
     forbid('controller', 'A service must not depend on the HTTP layer above it.'),
     forbid('routes', 'A service must not depend on the HTTP layer above it.'),
     forbid('repository', 'Services receive their repository by injection; do not import it.'),
-    { selector: "CallExpression[callee.name='require'][arguments.0.value='fastify']",
-      message: 'Services know nothing about HTTP or Fastify.' },
+    {
+      selector: "CallExpression[callee.name='require'][arguments.0.value='fastify']",
+      message: 'Services know nothing about HTTP or Fastify.',
+    },
   ),
   layer(
     'src/modules/**/*.repository.js',

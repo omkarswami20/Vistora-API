@@ -19,7 +19,7 @@ function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
     await authRepository.createRefreshToken(
       user.id,
       tokens.hash(refreshToken),
-      new Date(Date.now() + tokens.REFRESH_TTL_MS)
+      new Date(Date.now() + tokens.REFRESH_TTL_MS),
     );
 
     return { accessToken, refreshToken };
@@ -31,7 +31,7 @@ function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
     const minutes = Math.max(1, Math.ceil((new Date(lockedUntil) - Date.now()) / 60000));
     return new AppError(
       `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}`,
-      429
+      429,
     );
   };
 
@@ -57,7 +57,7 @@ function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
     const result = await authRepository.registerFailedAttempt(
       user.id,
       lockout.maxAttempts,
-      new Date(Date.now() + lockout.lockMinutes * 60 * 1000)
+      new Date(Date.now() + lockout.lockMinutes * 60 * 1000),
     );
 
     if (result && isLocked(result)) {
@@ -71,7 +71,7 @@ function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
   async function consumeOtpTicket(payload) {
     const consumed = await authRepository.consumeOtpTicket(
       payload.jti,
-      new Date(payload.exp * 1000)
+      new Date(payload.exp * 1000),
     );
     if (!consumed) {
       throw new AppError('OTP ticket has already been used. Please verify OTP again', 401);

@@ -30,7 +30,8 @@ describe('swagger docs', () => {
   });
 
   it('generates request bodies from the Zod schemas', () => {
-    const body = spec.paths['/api/auth/register'].post.requestBody.content['application/json'].schema;
+    const body =
+      spec.paths['/api/auth/register'].post.requestBody.content['application/json'].schema;
     assert.deepEqual(body.required.sort(), ['email', 'mobile', 'name']);
     assert.equal(body.additionalProperties, false);
   });

@@ -27,7 +27,11 @@ describe('authentication and authorization hooks', () => {
   });
 
   it('an OTP ticket cannot be used as an access token (separate signing keys)', async () => {
-    await app.inject({ method: 'POST', url: '/api/auth/otp/request', payload: { mobile: '9000000002' } });
+    await app.inject({
+      method: 'POST',
+      url: '/api/auth/otp/request',
+      payload: { mobile: '9000000002' },
+    });
     const verified = await app.inject({
       method: 'POST',
       url: '/api/auth/otp/verify',
@@ -148,7 +152,10 @@ describe('configuration', () => {
   it('reports every problem at once', () => {
     assert.throws(
       () => loadConfig({}, { loadDotenv: false }),
-      (err) => ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'JWT_SECRET'].every((k) => err.message.includes(k))
+      (err) =>
+        ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'JWT_SECRET'].every((k) =>
+          err.message.includes(k),
+        ),
     );
   });
 });
@@ -169,7 +176,10 @@ describe('production hardening', () => {
     const { loadConfig } = require('../src/config/env');
     const env = {
       NODE_ENV: 'production',
-      DB_HOST: 'h', DB_NAME: 'n', DB_USER: 'u', DB_PASSWORD: 'p',
+      DB_HOST: 'h',
+      DB_NAME: 'n',
+      DB_USER: 'u',
+      DB_PASSWORD: 'p',
       JWT_SECRET: 'test-secret-that-is-long-enough',
     };
 
@@ -180,7 +190,7 @@ describe('production hardening', () => {
 
     const safe = loadConfig(
       { ...env, DB_SSL: 'true', TRUST_PROXY: 'true', CLIENT_URL: 'https://app.example.com' },
-      { loadDotenv: false }
+      { loadDotenv: false },
     );
     assert.deepEqual(safe.warnings, []);
   });
@@ -188,8 +198,14 @@ describe('production hardening', () => {
   it('warns when NODE_ENV is not set', () => {
     const { loadConfig } = require('../src/config/env');
     const config = loadConfig(
-      { DB_HOST: 'h', DB_NAME: 'n', DB_USER: 'u', DB_PASSWORD: 'p', JWT_SECRET: 'test-secret-that-is-long-enough' },
-      { loadDotenv: false }
+      {
+        DB_HOST: 'h',
+        DB_NAME: 'n',
+        DB_USER: 'u',
+        DB_PASSWORD: 'p',
+        JWT_SECRET: 'test-secret-that-is-long-enough',
+      },
+      { loadDotenv: false },
     );
     assert.match(config.warnings.join('\n'), /NODE_ENV is not set/);
   });

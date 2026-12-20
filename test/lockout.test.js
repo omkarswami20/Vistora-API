@@ -68,7 +68,10 @@ describe('auth: per-account lockout', () => {
 
     await post(app, '/api/auth/mpin/unlock', { mpin: '0000' }, headers);
     await post(app, '/api/auth/mpin/unlock', { mpin: '0001' }, headers);
-    assert.equal((await post(app, '/api/auth/mpin/unlock', { mpin: '0002' }, headers)).statusCode, 429);
+    assert.equal(
+      (await post(app, '/api/auth/mpin/unlock', { mpin: '0002' }, headers)).statusCode,
+      429,
+    );
   });
 
   async function login3() {

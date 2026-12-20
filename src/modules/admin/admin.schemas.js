@@ -5,10 +5,7 @@ const idMessage = 'Invalid user ID. It must be a positive integer';
 
 // :id arrives as a string in the URL; z.coerce turns it into a number before the handler runs.
 const userIdParams = z.object({
-  id: z.coerce
-    .number({ error: idMessage })
-    .int(idMessage)
-    .positive(idMessage),
+  id: z.coerce.number({ error: idMessage }).int(idMessage).positive(idMessage),
 });
 
 const suspendUserBody = z

@@ -12,7 +12,14 @@ function createPropertyRepository(pg) {
           `INSERT INTO properties (host_id, title, description, location, price_per_night, max_guests)
            VALUES ($1, $2, $3, $4, $5, $6)
            RETURNING *`,
-          [data.host_id, data.title, data.description, data.location, data.price_per_night, data.max_guests]
+          [
+            data.host_id,
+            data.title,
+            data.description,
+            data.location,
+            data.price_per_night,
+            data.max_guests,
+          ],
         );
         const property = rows[0];
 
@@ -22,7 +29,7 @@ function createPropertyRepository(pg) {
             `INSERT INTO property_images (property_id, url)
              SELECT $1, UNNEST($2::text[])
              RETURNING id, url`,
-            [property.id, images]
+            [property.id, images],
           );
           savedImages = result.rows;
         }
@@ -41,7 +48,7 @@ function createPropertyRepository(pg) {
              JOIN property_amenities pa ON pa.amenity_id = a.id
              WHERE pa.property_id = $1
              ORDER BY a.name ASC`,
-            [property.id, uniqueAmenityIds]
+            [property.id, uniqueAmenityIds],
           );
           savedAmenities = result.rows;
         }
@@ -82,7 +89,7 @@ function createPropertyRepository(pg) {
          LEFT JOIN amenities a ON pa.amenity_id = a.id
          WHERE p.id = $1 AND p.is_active = TRUE
          GROUP BY p.id, u.id`,
-        [propertyId]
+        [propertyId],
       );
       return rows[0] ?? null;
     },
@@ -102,7 +109,7 @@ function createPropertyRepository(pg) {
          WHERE p.host_id = $1
          GROUP BY p.id
          ORDER BY p.created_at DESC`,
-        [hostId]
+        [hostId],
       );
       return rows;
     },
@@ -122,7 +129,7 @@ function createPropertyRepository(pg) {
          GROUP BY p.id
          ORDER BY p.created_at DESC
          LIMIT $1 OFFSET $2`,
-        [limit, offset]
+        [limit, offset],
       );
       return rows;
     },

@@ -27,7 +27,7 @@ async function runMigrations(pool, { dir = MIGRATIONS_DIR, log = console.log } =
       `CREATE TABLE IF NOT EXISTS schema_migrations (
          id TEXT PRIMARY KEY,
          applied_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
-       )`
+       )`,
     );
 
     const { rows } = await client.query('SELECT id FROM schema_migrations');

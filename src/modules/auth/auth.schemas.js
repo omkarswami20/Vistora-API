@@ -57,7 +57,9 @@ const responses = {
     message: z.string(),
     role: z.string().optional(),
     user: userSchema.optional(),
-    ...Object.fromEntries(Object.entries(tokenPair).map(([key, schema]) => [key, schema.optional()])),
+    ...Object.fromEntries(
+      Object.entries(tokenPair).map(([key, schema]) => [key, schema.optional()]),
+    ),
     status: z.enum(['ENTER_MPIN', 'SET_MPIN_REQUIRED']).optional(),
     otpTicket: z.string().optional(),
   }),

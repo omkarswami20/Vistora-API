@@ -22,10 +22,13 @@ async function authModule(fastify) {
 
   // Housekeeping: delete expired refresh tokens and used OTP tickets hourly (skipped in tests).
   if (fastify.config.NODE_ENV !== 'test') {
-    const timer = setInterval(() => {
-      authRepository.deleteExpiredRefreshTokens().catch((err) => fastify.log.error(err));
-      authRepository.deleteExpiredOtpTickets().catch((err) => fastify.log.error(err));
-    }, 60 * 60 * 1000);
+    const timer = setInterval(
+      () => {
+        authRepository.deleteExpiredRefreshTokens().catch((err) => fastify.log.error(err));
+        authRepository.deleteExpiredOtpTickets().catch((err) => fastify.log.error(err));
+      },
+      60 * 60 * 1000,
+    );
     timer.unref();
     fastify.addHook('onClose', async () => clearInterval(timer));
   }

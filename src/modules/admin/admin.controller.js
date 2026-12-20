@@ -6,7 +6,7 @@ function createAdminController(adminService) {
       const user = await adminService.setUserSuspension(
         request.user.id,
         request.params.id,
-        isSuspended
+        isSuspended,
       );
 
       return {

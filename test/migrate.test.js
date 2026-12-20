@@ -37,9 +37,15 @@ function createRecordingPool({ alreadyApplied = [], failOn = null } = {}) {
 
 describe('migrations', () => {
   it('ships numbered files in a gap-free order', () => {
-    const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+    const files = fs
+      .readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
     const numbers = files.map((f) => Number(f.split('_')[0]));
-    assert.deepEqual(numbers, numbers.map((_, i) => i + 1));
+    assert.deepEqual(
+      numbers,
+      numbers.map((_, i) => i + 1),
+    );
   });
 
   it('applies every pending migration once, in order, and records each', async () => {
@@ -72,7 +78,10 @@ describe('migrations', () => {
 
     const { pool, applied, statements } = createRecordingPool({ failOn: 'explode' });
 
-    await assert.rejects(runMigrations(pool, { dir, log: () => {} }), /Migration 002_bad failed: boom/);
+    await assert.rejects(
+      runMigrations(pool, { dir, log: () => {} }),
+      /Migration 002_bad failed: boom/,
+    );
     assert.deepEqual([...applied], ['001_ok']);
     assert.ok(statements.includes('ROLLBACK'));
 
