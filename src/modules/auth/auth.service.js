@@ -5,7 +5,7 @@ const MPIN_SALT_ROUNDS = 10;
 
 // Service = business rules. It knows nothing about HTTP (no request / reply) and nothing about
 // SQL; it only talks to the repository and the token helper it is given (dependency injection).
-function createAuthService({ authRepository, tokens, otpProvider }) {
+function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
   const sanitizeUser = (user) => {
     const { mpin_hash, ...safe } = user;
     return safe;
@@ -25,6 +25,16 @@ function createAuthService({ authRepository, tokens, otpProvider }) {
     return { accessToken, refreshToken };
   }
 
+  const isLocked = (user) => Boolean(user.locked_until) && new Date(user.locked_until) > new Date();
+
+  const lockedError = (lockedUntil) => {
+    const minutes = Math.max(1, Math.ceil((new Date(lockedUntil) - Date.now()) / 60000));
+    return new AppError(
+      `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}`,
+      429
+    );
+  };
+
   // Shared guard for every step of the login flow.
   async function getActiveUserByMobile(mobile) {
     const user = await authRepository.findUserByMobile(mobile);
@@ -35,7 +45,37 @@ function createAuthService({ authRepository, tokens, otpProvider }) {
     if (user.is_suspended) {
       throw new AppError('This account has been suspended', 403);
     }
+    if (isLocked(user)) {
+      throw lockedError(user.locked_until);
+    }
     return user;
+  }
+
+  // Counts a wrong OTP / MPIN against the ACCOUNT (the IP rate limit alone can be bypassed by
+  // rotating IPs). The attempt that reaches the limit locks the account and says so.
+  async function rejectAttempt(user, message, statusCode) {
+    const result = await authRepository.registerFailedAttempt(
+      user.id,
+      lockout.maxAttempts,
+      new Date(Date.now() + lockout.lockMinutes * 60 * 1000)
+    );
+
+    if (result && isLocked(result)) {
+      throw lockedError(result.locked_until);
+    }
+    throw new AppError(message, statusCode);
+  }
+
+  // An OTP ticket buys exactly one login/MPIN change. The jti is recorded atomically, so two
+  // parallel requests with the same ticket cannot both succeed.
+  async function consumeOtpTicket(payload) {
+    const consumed = await authRepository.consumeOtpTicket(
+      payload.jti,
+      new Date(payload.exp * 1000)
+    );
+    if (!consumed) {
+      throw new AppError('OTP ticket has already been used. Please verify OTP again', 401);
+    }
   }
 
   function assertValidOtpTicket(otpTicket, user) {
@@ -56,6 +96,8 @@ function createAuthService({ authRepository, tokens, otpProvider }) {
     ) {
       throw new AppError('Invalid OTP ticket', 401);
     }
+
+    return payload;
   }
 
   return {
@@ -82,7 +124,7 @@ function createAuthService({ authRepository, tokens, otpProvider }) {
       const user = await getActiveUserByMobile(mobile);
 
       if (!(await otpProvider.verify(user, otp))) {
-        throw new AppError('Invalid OTP', 400);
+        return rejectAttempt(user, 'Invalid OTP', 400);
       }
 
       if (!user.is_verified) {
@@ -92,6 +134,7 @@ function createAuthService({ authRepository, tokens, otpProvider }) {
 
       // Admin logs in with OTP only (no MPIN step).
       if (user.role === 'ADMIN') {
+        await authRepository.resetFailedAttempts(user.id);
         return { role: 'ADMIN', user: sanitizeUser(user), ...(await issueSession(user)) };
       }
 
@@ -104,24 +147,30 @@ function createAuthService({ authRepository, tokens, otpProvider }) {
 
     async setMpin({ mobile, otpTicket, mpin }) {
       const user = await getActiveUserByMobile(mobile);
-      assertValidOtpTicket(otpTicket, user);
+      const ticket = assertValidOtpTicket(otpTicket, user);
+      await consumeOtpTicket(ticket);
 
       const mpinHash = await bcrypt.hash(mpin, MPIN_SALT_ROUNDS);
       const updatedUser = await authRepository.updateUserMpinHash(user.id, mpinHash);
+      await authRepository.resetFailedAttempts(user.id);
 
       return { user: sanitizeUser(updatedUser), ...(await issueSession(user)) };
     },
 
     async verifyMpin({ mobile, otpTicket, mpin }) {
       const user = await getActiveUserByMobile(mobile);
-      assertValidOtpTicket(otpTicket, user);
+      const ticket = assertValidOtpTicket(otpTicket, user);
 
       if (!user.mpin_hash) {
         throw new AppError('MPIN is not set. Please set MPIN first', 400);
       }
       if (!(await bcrypt.compare(mpin, user.mpin_hash))) {
-        throw new AppError('Invalid MPIN', 400);
+        return rejectAttempt(user, 'Invalid MPIN', 400);
       }
+
+      // Only a correct MPIN uses up the ticket, so a typo does not force a new OTP.
+      await consumeOtpTicket(ticket);
+      await authRepository.resetFailedAttempts(user.id);
 
       return { user: sanitizeUser(user), ...(await issueSession(user)) };
     },
@@ -170,6 +219,9 @@ function createAuthService({ authRepository, tokens, otpProvider }) {
       if (user.is_suspended) {
         throw new AppError('This account has been suspended', 403);
       }
+      if (isLocked(user)) {
+        throw lockedError(user.locked_until);
+      }
       if (user.role === 'ADMIN') {
         return { unlocked: true };
       }
@@ -177,9 +229,10 @@ function createAuthService({ authRepository, tokens, otpProvider }) {
         throw new AppError('MPIN is not set for this user', 400);
       }
       if (!(await bcrypt.compare(mpin, user.mpin_hash))) {
-        throw new AppError('Invalid MPIN', 400);
+        return rejectAttempt(user, 'Invalid MPIN', 400);
       }
 
+      await authRepository.resetFailedAttempts(user.id);
       return { unlocked: true };
     },
 

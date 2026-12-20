@@ -16,6 +16,8 @@ async function createFakePg() {
     mpin_hash: role === 'ADMIN' ? null : mpinHash,
     is_verified: true,
     is_suspended: false,
+    failed_attempts: 0,
+    locked_until: null,
     created_at: createdAt,
     ...extra,
   });
@@ -27,6 +29,7 @@ async function createFakePg() {
       makeUser(3, 'Demo Admin', '9000000000', 'ADMIN'),
     ],
     refreshTokens: [],
+    usedOtpTickets: [],
     nextUserId: 4,
     failAll: false, // simulate the database being down
   };
@@ -73,6 +76,33 @@ async function createFakePg() {
       user.is_suspended = p1;
       return rows([{ ...publicColumns(user), is_suspended: user.is_suspended }]);
     }
+
+    if (/^UPDATE users SET failed_attempts = CASE/.test(q)) {
+      const user = state.users.find((u) => u.id === p1);
+      const next = user.failed_attempts + 1;
+      if (next >= p2) {
+        user.failed_attempts = 0;
+        user.locked_until = p3;
+      } else {
+        user.failed_attempts = next;
+      }
+      return rows([{ failed_attempts: user.failed_attempts, locked_until: user.locked_until }]);
+    }
+
+    if (/^UPDATE users SET failed_attempts = 0/.test(q)) {
+      const user = state.users.find((u) => u.id === p1);
+      user.failed_attempts = 0;
+      user.locked_until = null;
+      return rows([]);
+    }
+
+    if (/^INSERT INTO used_otp_tickets/.test(q)) {
+      if (state.usedOtpTickets.some((t) => t.jti === p1)) return rows([]); // ON CONFLICT DO NOTHING
+      state.usedOtpTickets.push({ jti: p1, expires_at: p2 });
+      return rows([{ jti: p1 }]);
+    }
+
+    if (/^DELETE FROM used_otp_tickets/.test(q)) return rows([]);
 
     if (/^INSERT INTO refresh_tokens/.test(q)) {
       state.refreshTokens.push({ user_id: p1, token: p2, expires_at: p3 });

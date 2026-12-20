@@ -3,7 +3,8 @@
 // and tests can hand in a fake pool.
 
 const USER_COLUMNS =
-  'id, name, email, mobile, role, mpin_hash, is_verified, is_suspended, created_at';
+  'id, name, email, mobile, role, mpin_hash, is_verified, is_suspended, created_at, ' +
+  'failed_attempts, locked_until';
 
 function createAuthRepository(pg) {
   // Run a query and return the first row (or null).
@@ -48,6 +49,43 @@ function createAuthRepository(pg) {
          RETURNING id, name, email, mobile, role, is_verified, created_at`,
         [mpinHash, userId]
       );
+    },
+
+    // Brute-force counter. One atomic UPDATE (no read-modify-write race between parallel guesses):
+    // it counts the failure and, on reaching maxAttempts, locks the account until lockUntil and
+    // restarts the counter. Returns the row so the caller can tell whether this failure locked it.
+    registerFailedAttempt(userId, maxAttempts, lockUntil) {
+      return one(
+        `UPDATE users SET
+           failed_attempts = CASE WHEN failed_attempts + 1 >= $2 THEN 0 ELSE failed_attempts + 1 END,
+           locked_until = CASE WHEN failed_attempts + 1 >= $2 THEN $3 ELSE locked_until END
+         WHERE id = $1
+         RETURNING failed_attempts, locked_until`,
+        [userId, maxAttempts, lockUntil]
+      );
+    },
+
+    async resetFailedAttempts(userId) {
+      await pg.query(
+        `UPDATE users SET failed_attempts = 0, locked_until = NULL
+         WHERE id = $1 AND (failed_attempts <> 0 OR locked_until IS NOT NULL)`,
+        [userId]
+      );
+    },
+
+    // An OTP ticket can be exchanged once. Returns a row only for the first caller; a replay hits
+    // the primary key and gets nothing back.
+    consumeOtpTicket(jti, expiresAt) {
+      return one(
+        `INSERT INTO used_otp_tickets (jti, expires_at) VALUES ($1, $2)
+         ON CONFLICT (jti) DO NOTHING
+         RETURNING jti`,
+        [jti, expiresAt]
+      );
+    },
+
+    async deleteExpiredOtpTickets() {
+      await pg.query(`DELETE FROM used_otp_tickets WHERE expires_at <= NOW()`);
     },
 
     // Only the SHA-256 hash of a refresh token is stored, never the token itself.

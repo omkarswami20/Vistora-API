@@ -27,6 +27,10 @@ const envSchema = z.object({
   // Set to true when running behind a reverse proxy / load balancer so the real client IP is used
   TRUST_PROXY: boolFromString.default(false),
 
+  // Brute-force protection: after this many wrong OTP / MPIN attempts the account is locked.
+  AUTH_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(1).default(5),
+  AUTH_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
+
   // Fixed per-role OTPs (see modules/auth/otp). On by default outside production, OFF in
   // production unless you set ALLOW_FIXED_OTP=true on purpose (e.g. for a demo environment).
   ALLOW_FIXED_OTP: boolFromString.optional(),

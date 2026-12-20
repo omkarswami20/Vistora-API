@@ -38,11 +38,12 @@ function createTokens(secret) {
       });
     },
 
+    // jwtid identifies the ticket so the server can mark it used (single use).
     signOtpTicket(user) {
       return jwt.sign(
         { userId: user.id, mobile: user.mobile, role: user.role, purpose: 'OTP_VERIFIED' },
         keys.otp,
-        { expiresIn: OTP_TICKET_TTL }
+        { expiresIn: OTP_TICKET_TTL, jwtid: crypto.randomUUID() }
       );
     },
 
