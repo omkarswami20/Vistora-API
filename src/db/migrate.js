@@ -8,9 +8,14 @@ const ADVISORY_LOCK_KEY = 727001;
 // Versioned, forward-only migrations.
 //   - Files live in src/db/migrations as NNN_description.sql and run in filename order.
 //   - Applied ids are recorded in `schema_migrations`, so every file runs exactly once.
-//   - Each file runs in its own transaction: it fully applies or not at all.
+//   - The whole run is ONE transaction: either every pending migration applies or none does,
+//     so a failed deploy never leaves the schema half-migrated.
 //   - Never edit a migration that has been applied anywhere. Add a new file instead.
-//   - A Postgres advisory lock stops two deploys from migrating at the same time.
+//   - Statements that cannot run inside a transaction (CREATE INDEX CONCURRENTLY) do not belong
+//     in these files.
+//   - A transaction-scoped advisory lock stops two deploys migrating at once. It is deliberately
+//     transaction-scoped (not session-scoped) so it also works through PgBouncer in transaction
+//     mode, such as Neon's -pooler host.
 async function runMigrations(pool, { dir = MIGRATIONS_DIR, log = console.log } = {}) {
   const files = fs
     .readdirSync(dir)
@@ -19,9 +24,11 @@ async function runMigrations(pool, { dir = MIGRATIONS_DIR, log = console.log } =
 
   const client = await pool.connect();
   const applied = [];
+  let currentId = null;
 
   try {
-    await client.query('SELECT pg_advisory_lock($1)', [ADVISORY_LOCK_KEY]);
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [ADVISORY_LOCK_KEY]);
 
     await client.query(
       `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -37,24 +44,21 @@ async function runMigrations(pool, { dir = MIGRATIONS_DIR, log = console.log } =
       const id = file.replace(/\.sql$/, '');
       if (done.has(id)) continue;
 
+      currentId = id;
       log(`applying ${id}`);
-      await client.query('BEGIN');
-      try {
-        await client.query(fs.readFileSync(path.join(dir, file), 'utf8'));
-        await client.query('INSERT INTO schema_migrations (id) VALUES ($1)', [id]);
-        await client.query('COMMIT');
-      } catch (error) {
-        await client.query('ROLLBACK');
-        error.message = `Migration ${id} failed: ${error.message}`;
-        throw error;
-      }
+      await client.query(fs.readFileSync(path.join(dir, file), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (id) VALUES ($1)', [id]);
       applied.push(id);
     }
 
+    await client.query('COMMIT');
     log(applied.length ? `done, applied ${applied.length} migration(s)` : 'database is up to date');
     return applied;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (currentId) error.message = `Migration ${currentId} failed: ${error.message}`;
+    throw error;
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [ADVISORY_LOCK_KEY]).catch(() => {});
     client.release();
   }
 }

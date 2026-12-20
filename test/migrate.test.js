@@ -70,21 +70,33 @@ describe('migrations', () => {
     assert.deepEqual(await runMigrations(pool, { log: () => {} }), []);
   });
 
-  it('rolls back and stops at the first failing migration', async () => {
+  it('rolls back the whole run and stops at the first failing migration', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrations-'));
     fs.writeFileSync(path.join(dir, '001_ok.sql'), 'CREATE TABLE a (id INT);');
     fs.writeFileSync(path.join(dir, '002_bad.sql'), 'CREATE TABLE explode (id INT);');
     fs.writeFileSync(path.join(dir, '003_never.sql'), 'CREATE TABLE c (id INT);');
 
-    const { pool, applied, statements } = createRecordingPool({ failOn: 'explode' });
+    const { pool, executed, statements } = createRecordingPool({ failOn: 'explode' });
 
     await assert.rejects(
       runMigrations(pool, { dir, log: () => {} }),
       /Migration 002_bad failed: boom/,
     );
-    assert.deepEqual([...applied], ['001_ok']);
     assert.ok(statements.includes('ROLLBACK'));
+    assert.ok(!statements.includes('COMMIT'), 'nothing may be committed after a failure');
+    assert.ok(!executed.some((sql) => sql.includes('TABLE c')), '003 must never run');
 
     fs.rmSync(dir, { recursive: true });
+  });
+
+  it('uses a transaction-scoped lock so it works behind PgBouncer', async () => {
+    const { pool, statements } = createRecordingPool({
+      alreadyApplied: ['001_users', '002_properties', '003_auth_hardening'],
+    });
+    await runMigrations(pool, { log: () => {} });
+
+    assert.equal(statements[0], 'BEGIN');
+    assert.ok(statements.some((s) => s.startsWith('SELECT pg_advisory_xact_lock')));
+    assert.ok(!statements.some((s) => s.includes('pg_advisory_lock')));
   });
 });
