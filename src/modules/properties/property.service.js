@@ -2,6 +2,10 @@ const AppError = require('../../utils/appError');
 
 function createPropertyService({ propertyRepository }) {
   return {
+    getAmenities() {
+      return propertyRepository.findAllAmenities();
+    },
+
     createProperty(hostId, data) {
       const { images, amenity_ids: amenityIds, ...fields } = data;
 

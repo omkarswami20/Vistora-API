@@ -37,6 +37,17 @@ const createPropertyBody = z
   })
   .strict();
 
+// What the host has typed so far. Every field is length-capped: it all goes into the LLM prompt.
+const generateDescriptionBody = z
+  .object({
+    title: z.string().trim().min(3, 'Title must be at least 3 characters').max(150),
+    location: z.string().trim().min(2, 'Location must be at least 2 characters').max(150),
+    max_guests: z.number().int().min(1).max(100).optional(),
+    amenities: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
+    highlights: z.string().trim().max(500, 'Highlights cannot exceed 500 characters').optional(),
+  })
+  .strict();
+
 const propertyIdParams = z.object({
   id: z.coerce
     .number({ error: 'Invalid property ID. It must be a positive integer' })
@@ -91,10 +102,18 @@ const listItem = z.object({
 });
 
 const responses = {
+  generated: z.object({ description: z.string() }),
+  amenities: z.object({ amenities: z.array(amenity) }),
   created: z.object({ message: z.string(), property: propertyDetails }),
   details: z.object({ property: publicPropertyDetails }),
   mine: z.object({ count: z.number().int(), properties: z.array(propertyWithImages) }),
   list: z.object({ count: z.number().int(), properties: z.array(listItem) }),
 };
 
-module.exports = { createPropertyBody, propertyIdParams, listQuery, responses };
+module.exports = {
+  generateDescriptionBody,
+  createPropertyBody,
+  propertyIdParams,
+  listQuery,
+  responses,
+};

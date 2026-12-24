@@ -5,6 +5,10 @@ const { z } = require('zod');
 // later with a confusing error in the middle of a request.
 const boolFromString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
+// `LLM_API_KEY=` left empty in .env means "not set".
+const optionalSetting = (schema) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -38,6 +42,12 @@ const envSchema = z.object({
   // Fixed per-role OTPs (see modules/auth/otp). On by default outside production, OFF in
   // production unless you set ALLOW_FIXED_OTP=true on purpose (e.g. for a demo environment).
   ALLOW_FIXED_OTP: boolFromString.optional(),
+
+  // AI listing descriptions, through any OpenAI-compatible API. Off unless all three are set.
+  LLM_API_KEY: optionalSetting(z.string()),
+  LLM_BASE_URL: optionalSetting(z.string().url()),
+  LLM_MODEL: optionalSetting(z.string()),
+  LLM_TIMEOUT_MS: z.coerce.number().int().min(1).default(15000),
 });
 
 function loadConfig(env = process.env, { loadDotenv = true } = {}) {

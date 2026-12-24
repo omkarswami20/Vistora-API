@@ -77,6 +77,12 @@ async function createFakePg() {
     const [p1, p2, p3, p4] = params;
     const rows = (list) => ({ rows: list });
 
+    if (/FROM amenities ORDER BY name/.test(q))
+      return rows([
+        { id: 2, name: 'Kitchen' },
+        { id: 1, name: 'WiFi' },
+      ]);
+
     if (/^SELECT NOW\(\)/.test(q)) return rows([{ connected_at: new Date() }]);
 
     if (/FROM users WHERE mobile = \$1/.test(q))

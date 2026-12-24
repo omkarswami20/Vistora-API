@@ -1,5 +1,10 @@
 function createPropertyRepository(pg) {
   return {
+    async findAllAmenities() {
+      const { rows } = await pg.query('SELECT id, name FROM amenities ORDER BY name ASC');
+      return rows;
+    },
+
     // Property + images + amenities are saved together in ONE transaction: either everything
     // is stored or nothing is (no half-created listings).
     async createPropertyWithDetails(data, images, amenityIds) {

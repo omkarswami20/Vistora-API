@@ -28,7 +28,9 @@ async function errorHandlerPlugin(fastify) {
     // 3. Anything unexpected (bugs, DB down, response schema mismatch): log it, hide the details
     if (statusCode >= 500) {
       request.log.error(error);
-      return reply.code(statusCode).send({ message: 'Internal server error' });
+      // `expose` marks messages we wrote ourselves, e.g. "the AI service is busy".
+      const message = error.expose ? error.message : 'Internal server error';
+      return reply.code(statusCode).send({ message });
     }
 
     // 4. Expected errors: AppError, rate limit (429), bad JSON (400), ...

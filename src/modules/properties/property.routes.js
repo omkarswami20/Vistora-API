@@ -1,5 +1,6 @@
 const {
   createPropertyBody,
+  generateDescriptionBody,
   propertyIdParams,
   listQuery,
   responses,
@@ -23,7 +24,40 @@ async function propertyRoutes(fastify, { controller }) {
     handler: controller.getAllProperties,
   });
 
+  fastify.get('/amenities', {
+    schema: {
+      tags: ['Properties'],
+      summary: 'List the available amenities (public)',
+      response: { 200: responses.amenities, ...errorResponses },
+    },
+    handler: controller.getAmenities,
+  });
+
   // ---- host only ----
+  // Limited per host, not per IP: every call spends LLM quota.
+  fastify.post('/generate-description', {
+    onRequest: hostOnly,
+    config: {
+      rateLimit: {
+        max: 5,
+        timeWindow: '1 minute',
+        keyGenerator: (request) => `describe:${request.user.id}`,
+        errorResponseBuilder: () => ({
+          statusCode: 429,
+          message: 'Too many AI requests. Please try again after 1 minute.',
+        }),
+      },
+    },
+    schema: {
+      tags: ['Properties'],
+      summary: 'Draft a listing description with AI (HOST only, 5/min)',
+      security: secured,
+      body: generateDescriptionBody,
+      response: { 200: responses.generated, ...errorResponses },
+    },
+    handler: controller.generateDescription,
+  });
+
   fastify.post('/', {
     onRequest: hostOnly,
     schema: {
