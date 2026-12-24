@@ -4,8 +4,8 @@ Fastify 5, plain JavaScript (CommonJS), PostgreSQL (`pg`, raw parameterised SQL)
 (validation + serialization + Swagger). Rebuilt from an Express version; same database, URLs and
 response shapes so the existing frontend (`O:\projects\vistora-frontend`) keeps working.
 
-Start with `README.md` (setup, env table, deploy), `docs/ARCHITECTURE.md` (layers, auth design) and
-`docs/DECISIONS.md` (why, accepted trade-offs, roadmap).
+Start with `README.md` (setup, env table, deploy), `docs/architecture/ARCHITECTURE.md` (layers, auth design) and
+`docs/architecture/DECISIONS.md` (why, accepted trade-offs, roadmap).
 
 ## Commands
 
@@ -41,7 +41,7 @@ migrations, `/docs` off in production, startup warnings for risky settings, ESLi
 Not verified: the migration SQL and repository SQL have never been run against a real Postgres in
 this session (Docker was not running). Run `npm run migrate` against a throwaway database first.
 
-Open (see `docs/DECISIONS.md` roadmap): real OTP provider, real-Postgres integration tests,
+Open (see `docs/architecture/DECISIONS.md` roadmap): real OTP provider, real-Postgres integration tests,
 Dockerfile, Redis rate limiting, property update/delete with ownership checks, bookings.
 
 ## Housekeeping questions for the user

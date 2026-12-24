@@ -8,8 +8,8 @@
 > [!NOTE]
 > **Outdated for the backend code:** this audit describes the Express 5 version. The backend now runs
 > on **Fastify 5** with a different structure (plugins, dependency injection, Zod schemas on routes,
-> a test suite). For the current architecture read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); for
-> interview preparation read [`docs/FASTIFY_INTERVIEW_GUIDE.md`](docs/FASTIFY_INTERVIEW_GUIDE.md).
+> a test suite). For the current architecture read [`docs/architecture/ARCHITECTURE.md`](../architecture/ARCHITECTURE.md); for
+> interview preparation read [`docs/interview/FASTIFY_INTERVIEW_GUIDE.md`](FASTIFY_INTERVIEW_GUIDE.md).
 > Frontend sections of this file are unaffected.
 
 ---
@@ -893,7 +893,7 @@ A realistic audit of remaining architectural gaps, missing features, security li
 ---
 
 ### 6. Lack of Automated Test Suites
-- **The Issue:** The repository has testing documentation ([`docs/propertieshosttest.md`](file:///O:/projects/VistoraServer/docs/propertieshosttest.md#L1-L150)), but no automated tests (Jest, Vitest, or Supertest).
+- **The Issue:** The repository has testing documentation ([`docs/testing/propertieshosttest.md`](../testing/propertieshosttest.md)), but no automated tests (Jest, Vitest, or Supertest).
 - **Interviewer Critique:** *"How do you prevent regressions without an automated test suite?"*
 - **Honest Defense:**  
   *"During the initial build, I tested all endpoints manually using Postman and cURL against a live PostgreSQL database, documenting the tests in markdown guides. In the next iteration, I would add integration tests using Supertest with a test database container, covering OTP verification, token rotation, and property transactions in CI/CD."*

@@ -2,7 +2,7 @@
 
 How to use this: read section 1 aloud until it is natural, then work through the Q&A. Every answer
 points at **real code in this repo**, so you can say "let me show you" instead of reciting theory.
-Architecture details: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+Architecture details: [`ARCHITECTURE.md`](../architecture/ARCHITECTURE.md).
 
 ---
 

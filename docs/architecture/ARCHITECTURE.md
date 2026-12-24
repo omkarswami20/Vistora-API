@@ -3,7 +3,7 @@
 > The current code is **Fastify 5 + PostgreSQL, plain JavaScript**. The older documents in this
 > folder (`SYSTEM_FLOW_AND_ARCHITECTURE.md`, `ANSWER.md`, ...) were written for the Express version:
 > the *product* and *auth flow* explanations are still correct, the *code* parts are not.
-> Interview preparation: [`FASTIFY_INTERVIEW_GUIDE.md`](./FASTIFY_INTERVIEW_GUIDE.md).
+> Interview preparation: [`FASTIFY_INTERVIEW_GUIDE.md`](../interview/FASTIFY_INTERVIEW_GUIDE.md).
 
 ## 1. The big picture
 
@@ -277,7 +277,7 @@ Closed since the first version: fixed OTPs now fail closed in production, per-ac
 single-use OTP tickets, public property details no longer leak host contact data or inactive
 listings, versioned migrations, ESLint/Prettier with layering rules, CI, `/docs` off in production.
 
-Still open (see `docs/DECISIONS.md` for the reasoning and the planned fix):
+Still open (see `docs/architecture/DECISIONS.md` for the reasoning and the planned fix):
 
 - **No real OTP delivery yet.** Production OTP login is disabled until an SMS provider is added.
 - Rate-limit counters live in memory (one instance, reset on restart). Use Redis for several instances.

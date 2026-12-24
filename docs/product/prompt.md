@@ -1,8 +1,8 @@
 
   I am continuing the VistoraServer backend project. First read these files completely before suggesting or changing anything:
 
-  1. docs/prd.md
-  2. docs/impt.md
+  1. docs/product/prd.md
+  2. docs/architecture/impt.md
   3. package.json
   4. src/index.js
   5. src/server.js
@@ -18,7 +18,7 @@
   - Node.js + Express, CommonJS.
   - PostgreSQL on Aiven using `pg`; do not use MySQL/Prisma.
   - Database values stay in `.env`; never expose secrets.
-  - Follow docs/prd.md as the main product plan.
+  - Follow docs/product/prd.md as the main product plan.
   - Auth is OTP + MPIN, no password.
   - Use the PRD’s fixed development OTPs, not random OTP generation:
     GUEST = 999999

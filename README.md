@@ -88,7 +88,7 @@ src/
   utils/ validators/
   db/               migrate.js + migrations/*.sql (versioned), seed.js
 test/               node:test suite (fake pg, app.inject)
-docs/               ARCHITECTURE.md, FASTIFY_INTERVIEW_GUIDE.md, product docs
+docs/               architecture/, frontend/, testing/, interview/, product/
 ```
 
 How the layers connect (dependency injection):
@@ -98,10 +98,10 @@ How the layers connect (dependency injection):
 
 | Doc | What it is |
 |---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Folder map, layers, request lifecycle, auth design, DB notes, how to add a feature, known gaps |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Why things are built this way, accepted trade-offs, roadmap |
-| [`docs/FASTIFY_INTERVIEW_GUIDE.md`](docs/FASTIFY_INTERVIEW_GUIDE.md) | 45 interview Q&A tied to this code, a 2-minute pitch, whiteboard drills, study plan |
-| `docs/prd.md`, `docs/frontendauth.md`, ... | Product requirements and the auth flow (written for the Express version: the flow is still valid, code snippets are not) |
+| [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) | Folder map, layers, request lifecycle, auth design, DB notes, how to add a feature, known gaps |
+| [`docs/architecture/DECISIONS.md`](docs/architecture/DECISIONS.md) | Why things are built this way, accepted trade-offs, roadmap |
+| [`docs/interview/FASTIFY_INTERVIEW_GUIDE.md`](docs/interview/FASTIFY_INTERVIEW_GUIDE.md) | 45 interview Q&A tied to this code, a 2-minute pitch, whiteboard drills, study plan |
+| `docs/product/prd.md`, `docs/frontend/frontendauth.md`, ... | Product requirements and the auth flow (written for the Express version: the flow is still valid, code snippets are not) |
 
 ## Notes
 
@@ -111,5 +111,5 @@ How the layers connect (dependency injection):
 - The OTPs are fixed development values (`src/modules/auth/otp/fixed.provider.js`), disabled in
   production. Add a real SMS/OTP provider next to it before a real launch.
 - Layering (routes -> controller -> service -> repository, no cross-module imports) is enforced by
-  ESLint. Decisions and trade-offs: [`docs/DECISIONS.md`](docs/DECISIONS.md).
+  ESLint. Decisions and trade-offs: [`docs/architecture/DECISIONS.md`](docs/architecture/DECISIONS.md).
 - Optional: `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides the formatting commit from blame.
