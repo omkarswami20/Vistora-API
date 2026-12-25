@@ -76,8 +76,9 @@ async function authRoutes(fastify, { controller }) {
       tags: ['Auth'],
       summary: 'Set the 4-digit MPIN (needs otpTicket)',
       description:
-        'Stores the MPIN and returns a session. It currently also replaces an existing MPIN.\n\n' +
+        'Stores the MPIN and returns a session. Only for accounts that have none.\n\n' +
         '**Errors:** 401 ticket invalid, expired or already used, 403 suspended, 404 unknown mobile, ' +
+        '409 MPIN already set, ' +
         '429 account locked.',
       body: mpinSetBody,
       response: { 200: responses.session, ...errorResponses },
@@ -112,6 +113,18 @@ async function authRoutes(fastify, { controller }) {
       response: { 200: responses.refresh, ...errorResponses },
     },
     handler: controller.refreshToken,
+  });
+
+  fastify.get('/me', {
+    onRequest: [fastify.authenticate],
+    schema: {
+      tags: ['Auth'],
+      summary: 'The logged-in user',
+      description: 'Used by the app to check the session.\n\n**Errors:** 401, 403 suspended.',
+      security: secured,
+      response: { 200: responses.me, ...errorResponses },
+    },
+    handler: controller.me,
   });
 
   fastify.post('/mpin/unlock', {

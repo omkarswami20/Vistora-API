@@ -15,4 +15,4 @@ one query and buys immediate revocation; a short cache would be the next step un
 in `index.js`. A repository is a stateless factory over the shared pool. It is a known coupling, and
 I would move shared user queries to a common place if it grew.
 
-**What is missing?** An audit log: today nothing records who suspended whom.
+**How is it auditable?** Every admin change writes actor, action and target to `audit_logs`.

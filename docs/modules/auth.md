@@ -23,6 +23,7 @@ session -> refresh (rotates) -> logout / logout-all
 | `POST /refresh` | refresh token | |
 | `POST /logout` | refresh token | |
 | `POST /logout-all` | access token | |
+| `GET /me` | access token | |
 
 ## Data
 - `users`: role, `mpin_hash`, `is_suspended`, `failed_attempts`, `locked_until`
@@ -36,9 +37,7 @@ session -> refresh (rotates) -> logout / logout-all
 - The user row is read on every authenticated request, so suspension is immediate.
 
 ## Known gaps (for `feat/auth-finish`)
-- **`/mpin/set` replaces an existing MPIN.** It does not check that none is set, so passing OTP is
-  enough to choose a new MPIN. The MPIN therefore adds no protection against someone with the OTP.
 - `/logout` without a refresh token revokes nothing but still reports success.
 - The API reads a `refreshToken` cookie but never sets one: clients send it in the body.
 - OTPs are fixed development values; there is no SMS provider.
-- No `GET /me`.
+- A forgotten MPIN needs an admin (`POST /api/admin/users/:id/reset-mpin`).

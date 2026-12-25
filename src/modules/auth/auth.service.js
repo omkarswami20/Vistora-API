@@ -149,6 +149,11 @@ function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
       const user = await getActiveUserByMobile(mobile);
       const ticket = assertValidOtpTicket(otpTicket, user);
       await consumeOtpTicket(ticket);
+      // Otherwise passing the OTP would be enough to replace the MPIN and take over the account.
+      // A forgotten MPIN is reset by an admin.
+      if (user.mpin_hash) {
+        throw new AppError('MPIN is already set. Log in with it', 409);
+      }
 
       const mpinHash = await bcrypt.hash(mpin, MPIN_SALT_ROUNDS);
       const updatedUser = await authRepository.updateUserMpinHash(user.id, mpinHash);

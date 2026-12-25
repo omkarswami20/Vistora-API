@@ -39,6 +39,10 @@ function createAuthController(authService) {
       return { message: 'Token refreshed successfully', ...result };
     },
 
+    async me(request) {
+      return { user: { ...request.user, is_verified: true } };
+    },
+
     async unlockMpin(request) {
       const result = await authService.unlockMpin({
         userId: request.user.id,

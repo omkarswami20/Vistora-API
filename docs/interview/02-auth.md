@@ -30,5 +30,6 @@ as an access token.
 **Is the fixed OTP safe?** No. It is a development stand-in behind a provider interface, and in
 production OTP login returns 503 unless someone enables it on purpose.
 
-**What would you fix next?** `/mpin/set` can overwrite an existing MPIN after OTP alone. I would
-allow it only when none is set, and design a separate reset flow.
+**Why can `/mpin/set` only be used once?** If it replaced an MPIN, passing the OTP would be enough to
+take over the account and the second factor would add nothing. A forgotten MPIN is reset by an
+admin and written to the audit log.

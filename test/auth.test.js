@@ -193,3 +193,32 @@ describe('auth: rate limiting', () => {
     await app.close();
   });
 });
+
+describe('auth: MPIN cannot be replaced with only an OTP', () => {
+  let app;
+  before(async () => ({ app } = await buildTestApp()));
+  after(() => app.close());
+
+  it('refuses /mpin/set when an MPIN exists, and /me returns the user', async () => {
+    const mobile = '9000000002';
+    const verified = await app.inject({
+      method: 'POST',
+      url: '/api/auth/otp/verify',
+      payload: { mobile, otp: '123456' },
+    });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/mpin/set',
+      payload: { mobile, otpTicket: verified.json().otpTicket, mpin: '9999' },
+    });
+    assert.equal(res.statusCode, 409, res.body);
+
+    const { accessToken } = await login(app, mobile, '123456');
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    assert.equal(me.json().user.mobile, mobile);
+  });
+});

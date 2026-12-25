@@ -1,15 +1,16 @@
 # Admin module
 
-`src/modules/admin`. ADMIN accounts are seeded, never self-registered.
+`src/modules/admin`. Every route is ADMIN only. Accounts are seeded, never self-registered.
 
-| Endpoint | Purpose |
+| Endpoint (under `/api/admin`) | Purpose |
 |---|---|
-| `PATCH /api/admin/users/:id/suspend` | `{ "is_suspended": true or false }` |
+| `GET /stats` | Overview numbers |
+| `GET /users` (`q`, `role`) | Find users |
+| `PATCH /users/:id/suspend` | Suspend: revokes sessions and hides their listings |
+| `POST /users/:id/reset-mpin` | Forgotten MPIN |
+| `GET /properties` (`q`) | Every listing |
+| `PATCH /properties/:id/visibility` | Hide or restore |
+| `GET /audit` | Who did what |
 
-## Rules
-- Hooks run in order: `authenticate`, then `requireRole(['ADMIN'])`, then validation.
-- An admin cannot suspend themselves or another admin.
-- Suspending deletes the user's refresh tokens; their access token is refused on the next request.
-
-## Known gaps (for `feat/admin-audit`)
-- No listing of users, properties or bookings, no audit log, no stats.
+## Known gaps
+Lists show the newest 100 without paging. No admin view of single bookings.

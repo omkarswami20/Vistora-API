@@ -50,6 +50,7 @@ const tokenPair = {
 };
 
 const responses = {
+  me: z.object({ user: userSchema }),
   register: z.object({ message: z.string(), user: userSchema }),
   otpRequest: z.object({ message: z.string(), otpSent: z.boolean(), role: z.string() }),
   // ADMIN gets tokens straight away; GUEST / HOST get a short-lived otpTicket + next step.

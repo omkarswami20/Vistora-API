@@ -3,35 +3,23 @@
 `src/modules/properties`: routes, controller, service, repository, plus `description.service.js`
 and `llm.client.js` for AI drafts.
 
-## Endpoints (under `/api/properties`)
-
-| Endpoint | Access |
+| Endpoint (under `/api/properties`) | Access |
 |---|---|
-| `GET /` (`limit`, `offset`) | public |
-| `GET /amenities` | public |
-| `GET /:id` | public |
-| `POST /` | HOST |
-| `GET /my-properties` (alias `/host/my-properties`) | HOST |
-| `PATCH /:id`, `DELETE /:id` | HOST who owns it |
-| `POST /generate-description` | HOST, 5/min per host |
-
-## Data
-`properties`, `property_images`, `amenities`, `property_amenities` (many to many). The
-`availability` table exists but nothing uses it yet.
+| `GET /` with `q`, `min_price`, `max_price`, `guests`, `amenities`, `check_in`, `check_out`, `sort` | public |
+| `GET /:id`, `/amenities`, `/photos/:id` | public |
+| `POST /`, `PATCH /:id`, `DELETE /:id` | HOST (owner) |
+| `GET /my-properties` | HOST |
+| `POST /photos` (raw image, 3 MB) | HOST |
+| `POST /generate-description` | HOST, 5/min |
 
 ## Rules
-- `host_id` comes from the access token, never from the body.
-- Only the owner can edit or delete; anyone else gets 404.
-- An edit changes only the fields sent; `images` and `amenity_ids` replace the whole list.
-- Delete is permanent. Once bookings exist it has to become a soft delete.
-- Property, images and amenities are saved in one transaction.
-- Public responses show the host's name only, and only active listings.
-- `price_per_night` is `NUMERIC`, returned as a string to keep exact decimals.
+- Public means: active, not deleted, not hidden by an admin, host not suspended.
+- Delete is a soft delete, refused while confirmed stays are upcoming.
+- Price 100 to 10,00,000; 1 to 50 guests; 20 photos; no two listings with the same title and place.
+- A word list refuses sexual-service adverts. It is easy to evade, so admins can also hide listings.
+- Photos are stored in Postgres after checking their file signature.
 
-## AI description
-Off unless `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` are set. The host's text is sent as JSON
-data, apart from the instructions; the reply is validated; nothing is saved.
-
-## Known gaps (for `feat/properties`)
-- No search, filters or blocked dates.
-- No content check on titles, descriptions or highlights.
+## Known gaps
+- Photos in the database do not scale; move to object storage with real traffic.
+- A photo that no listing uses is never cleaned up.
+- No map, reviews or blocked dates.
