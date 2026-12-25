@@ -1,0 +1,230 @@
+// Runs the real app, the real migrations and the real SQL against a real Postgres.
+//   TEST_DATABASE_URL=postgres://user:pass@localhost:5432/db npm run test:integration
+// Each run works inside its own new schema and drops it at the end, so no existing table is touched.
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { Pool } = require('pg');
+const { loadConfig } = require('../../src/config/env');
+const buildApp = require('../../src/app');
+const { runMigrations } = require('../../src/db/migrate');
+
+const connectionString = process.env.TEST_DATABASE_URL;
+if (!connectionString) {
+  throw new Error('Set TEST_DATABASE_URL to a throwaway Postgres database');
+}
+
+const schema = `itest_${crypto.randomBytes(6).toString('hex')}`;
+const silent = () => {};
+
+let pool;
+let app;
+let caller = 0;
+
+// Every call uses its own IP so the per-IP rate limit does not interfere with these tests.
+function request(method, url, { payload, token } = {}) {
+  caller += 1;
+  return app.inject({
+    method,
+    url,
+    payload,
+    remoteAddress: `10.0.${Math.floor(caller / 250)}.${(caller % 250) + 1}`,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+}
+
+async function register(role, mobile) {
+  const response = await request('POST', '/api/auth/register', {
+    payload: { name: `${role} user`, email: `${mobile}@example.com`, mobile, role },
+  });
+  assert.equal(response.statusCode, 201, response.body);
+  return response.json().user;
+}
+
+async function otpTicket(mobile, otp) {
+  await request('POST', '/api/auth/otp/request', { payload: { mobile } });
+  const response = await request('POST', '/api/auth/otp/verify', { payload: { mobile, otp } });
+  assert.equal(response.statusCode, 200, response.body);
+  return response.json().otpTicket;
+}
+
+describe('against a real Postgres', () => {
+  const host = { mobile: '9100000001', otp: '118899' };
+  const guest = { mobile: '9100000002', otp: '999999' };
+
+  before(async () => {
+    pool = new Pool({ connectionString, options: `-c search_path=${schema}` });
+    await pool.query(`CREATE SCHEMA ${schema}`);
+
+    const config = loadConfig(
+      {
+        NODE_ENV: 'test',
+        LOG_LEVEL: 'silent',
+        DB_HOST: 'unused',
+        DB_NAME: 'unused',
+        DB_USER: 'unused',
+        DB_PASSWORD: 'unused',
+        JWT_SECRET: 'integration-secret-long-enough',
+        CLIENT_URL: 'https://app.example.com',
+      },
+      { loadDotenv: false },
+    );
+    app = await buildApp({ config, pg: pool });
+    await app.ready();
+  });
+
+  after(async () => {
+    await app?.close();
+    await pool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    await pool.end();
+  });
+
+  it('applies every migration to an empty schema, then nothing on the second run', async () => {
+    const first = await runMigrations(pool, { log: silent });
+    assert.ok(first.length >= 3, `applied: ${first}`);
+    assert.deepEqual(await runMigrations(pool, { log: silent }), []);
+  });
+
+  it('registers, sets the MPIN and uses an OTP ticket only once', async () => {
+    host.id = (await register('HOST', host.mobile)).id;
+    await register('GUEST', guest.mobile);
+
+    for (const user of [host, guest]) {
+      const ticket = await otpTicket(user.mobile, user.otp);
+      const payload = { mobile: user.mobile, otpTicket: ticket, mpin: '1234' };
+
+      const set = await request('POST', '/api/auth/mpin/set', { payload });
+      assert.equal(set.statusCode, 200, set.body);
+      user.session = set.json();
+
+      const replay = await request('POST', '/api/auth/mpin/set', { payload });
+      assert.equal(replay.statusCode, 401, replay.body);
+    }
+  });
+
+  it('rejects a duplicate registration', async () => {
+    const response = await request('POST', '/api/auth/register', {
+      payload: { name: 'Again', email: 'other@example.com', mobile: host.mobile, role: 'HOST' },
+    });
+    assert.equal(response.statusCode, 409, response.body);
+  });
+
+  it('lets exactly one of two parallel refreshes use the same token', async () => {
+    const payload = { refreshToken: guest.session.refreshToken };
+    const results = await Promise.all([
+      request('POST', '/api/auth/refresh', { payload }),
+      request('POST', '/api/auth/refresh', { payload }),
+    ]);
+    assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 401]);
+  });
+
+  it('unlocks with the MPIN and logs out', async () => {
+    const token = host.session.accessToken;
+    const unlock = await request('POST', '/api/auth/mpin/unlock', {
+      token,
+      payload: { mpin: '1234' },
+    });
+    assert.equal(unlock.statusCode, 200, unlock.body);
+
+    const logout = await request('POST', '/api/auth/logout', {
+      payload: { refreshToken: host.session.refreshToken },
+    });
+    assert.equal(logout.statusCode, 200, logout.body);
+
+    const logoutAll = await request('POST', '/api/auth/logout-all', { token });
+    assert.equal(logoutAll.statusCode, 200, logoutAll.body);
+  });
+
+  it('counts parallel wrong MPINs without losing any, and locks the account', async () => {
+    await register('GUEST', '9100000003');
+    const ticket = await otpTicket('9100000003', '999999');
+    await request('POST', '/api/auth/mpin/set', {
+      payload: { mobile: '9100000003', otpTicket: ticket, mpin: '1234' },
+    });
+
+    const second = await otpTicket('9100000003', '999999');
+    const payload = { mobile: '9100000003', otpTicket: second, mpin: '0000' };
+    await Promise.all(
+      Array.from({ length: 5 }, () => request('POST', '/api/auth/mpin/verify', { payload })),
+    );
+
+    const { rows } = await pool.query('SELECT locked_until FROM users WHERE mobile = $1', [
+      '9100000003',
+    ]);
+    assert.ok(new Date(rows[0].locked_until) > new Date());
+  });
+
+  it('creates a property with images and amenities and reads it back', async () => {
+    const amenities = (await request('GET', '/api/properties/amenities')).json().amenities;
+    assert.ok(amenities.length >= 2);
+    const amenityIds = [amenities[0].id, amenities[1].id];
+    const images = ['https://img.example.com/1.jpg', 'https://img.example.com/2.jpg'];
+
+    const created = await request('POST', '/api/properties', {
+      token: host.session.accessToken,
+      payload: {
+        title: 'Lake house',
+        location: 'Pune',
+        price_per_night: 2500.5,
+        max_guests: 4,
+        images,
+        amenity_ids: [...amenityIds, amenityIds[0]],
+      },
+    });
+    assert.equal(created.statusCode, 201, created.body);
+    const { id } = created.json().property;
+
+    const details = (await request('GET', `/api/properties/${id}`)).json().property;
+    assert.equal(details.price_per_night, '2500.50');
+    assert.equal(details.images.length, 2, 'the two joins must not multiply images');
+    assert.equal(details.amenities.length, 2);
+
+    const list = (await request('GET', '/api/properties?limit=5')).json();
+    assert.equal(list.count, 1);
+
+    const mine = await request('GET', '/api/properties/my-properties', {
+      token: host.session.accessToken,
+    });
+    assert.equal(mine.json().count, 1, mine.body);
+  });
+
+  it('saves nothing when one part of a listing fails', async () => {
+    const response = await request('POST', '/api/properties', {
+      token: host.session.accessToken,
+      payload: {
+        title: 'Half listing',
+        location: 'Pune',
+        price_per_night: 100,
+        max_guests: 1,
+        amenity_ids: [999999],
+      },
+    });
+    assert.ok(response.statusCode >= 400, response.body);
+
+    const { rows } = await pool.query("SELECT id FROM properties WHERE title = 'Half listing'");
+    assert.equal(rows.length, 0);
+  });
+
+  it('suspends a user and blocks them straight away', async () => {
+    await pool.query(
+      `INSERT INTO users (name, email, mobile, role, is_verified)
+       VALUES ('Admin', 'admin@example.com', '9100000000', 'ADMIN', TRUE)`,
+    );
+    await request('POST', '/api/auth/otp/request', { payload: { mobile: '9100000000' } });
+    const admin = await request('POST', '/api/auth/otp/verify', {
+      payload: { mobile: '9100000000', otp: '55555' },
+    });
+    assert.equal(admin.statusCode, 200, admin.body);
+
+    const suspended = await request('PATCH', `/api/admin/users/${host.id}/suspend`, {
+      token: admin.json().accessToken,
+      payload: { is_suspended: true },
+    });
+    assert.equal(suspended.statusCode, 200, suspended.body);
+
+    const blocked = await request('GET', '/api/properties/my-properties', {
+      token: host.session.accessToken,
+    });
+    assert.equal(blocked.statusCode, 403, blocked.body);
+  });
+});
