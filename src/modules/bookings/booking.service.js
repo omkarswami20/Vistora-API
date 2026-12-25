@@ -1,0 +1,69 @@
+const AppError = require('../../utils/appError');
+const { countNights, nextStatus } = require('./booking.rules');
+
+// Phone numbers are exchanged only once a stay is confirmed.
+function withContactRules(booking) {
+  if (booking.status === 'CONFIRMED') return booking;
+  return { ...booking, guest_mobile: null, host_mobile: null };
+}
+
+const datesTaken = () => new AppError('Those dates are already booked', 409);
+
+function createBookingService({ bookingRepository }) {
+  return {
+    async requestBooking(guestId, { property_id: propertyId, check_in, check_out, guests }) {
+      const nights = countNights(check_in, check_out);
+
+      const property = await bookingRepository.findBookableProperty(propertyId);
+      if (!property) throw new AppError('Property not found', 404);
+      if (guests > property.max_guests) {
+        throw new AppError(`This place takes at most ${property.max_guests} guests`, 400);
+      }
+
+      const clash = await bookingRepository.findClash(propertyId, guestId, check_in, check_out);
+      if (clash?.status === 'CONFIRMED') throw datesTaken();
+      if (clash) throw new AppError('You already asked for these dates', 409);
+
+      // The price is computed here, never taken from the client.
+      const total = (Math.round(Number(property.price_per_night) * 100) * nights) / 100;
+      const { id } = await bookingRepository.create({
+        propertyId,
+        guestId,
+        checkIn: check_in,
+        checkOut: check_out,
+        guests,
+        total,
+      });
+      return withContactRules(await bookingRepository.findById(id));
+    },
+
+    async listBookings(user) {
+      const bookings =
+        user.role === 'HOST'
+          ? await bookingRepository.listForHost(user.id)
+          : await bookingRepository.listForGuest(user.id);
+      return bookings.map(withContactRules);
+    },
+
+    async act(user, bookingId, action) {
+      const booking = await bookingRepository.findById(bookingId);
+      const isParty =
+        booking && (user.role === 'HOST' ? booking.host_id : booking.guest_id) === user.id;
+      if (!isParty) throw new AppError('Booking not found', 404);
+
+      const status = nextStatus(booking, action, user.role);
+      try {
+        if (!(await bookingRepository.updateStatus(bookingId, booking.status, status))) {
+          throw new AppError('This booking has just changed. Please reload', 409);
+        }
+      } catch (error) {
+        // 23P01 = the exclusion constraint: another stay was confirmed on these nights.
+        if (error.code === '23P01') throw datesTaken();
+        throw error;
+      }
+      return withContactRules({ ...booking, status });
+    },
+  };
+}
+
+module.exports = createBookingService;

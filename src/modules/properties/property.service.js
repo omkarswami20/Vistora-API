@@ -82,6 +82,9 @@ function createPropertyService({ propertyRepository }) {
     },
 
     async deleteProperty(hostId, propertyId) {
+      if (await propertyRepository.hasUpcomingStay(propertyId, hostId)) {
+        throw new AppError('Cancel the confirmed stays before deleting this listing', 409);
+      }
       if (!(await propertyRepository.deleteProperty(propertyId, hostId))) throw notFound();
     },
 

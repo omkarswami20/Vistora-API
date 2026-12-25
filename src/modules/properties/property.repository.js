@@ -22,7 +22,7 @@ const ORDER = {
 };
 
 // Builds the WHERE clause of the public search. Values only ever travel as parameters.
-function searchConditions({ q, min_price, max_price, guests, amenityIds }) {
+function searchConditions({ q, min_price, max_price, guests, amenityIds, check_in, check_out }) {
   const where = [PUBLIC];
   const params = [];
   const add = (value, condition) => {
@@ -44,6 +44,13 @@ function searchConditions({ q, min_price, max_price, guests, amenityIds }) {
       (n) => `(SELECT COUNT(*) FROM property_amenities pa
       WHERE pa.property_id = p.id AND pa.amenity_id = ANY(${n}::int[])) = CARDINALITY(${n}::int[])`,
     );
+  }
+
+  if (check_in && check_out) {
+    params.push(check_in, check_out);
+    where.push(`NOT EXISTS (SELECT 1 FROM bookings b WHERE b.property_id = p.id
+      AND b.status = 'CONFIRMED' AND b.check_in < $${params.length}
+      AND b.check_out > $${params.length - 1})`);
   }
 
   return { where, params, add };
@@ -182,13 +189,29 @@ function createPropertyRepository(pg) {
       }
     },
 
+    async hasUpcomingStay(propertyId, hostId) {
+      const { rows } = await pg.query(
+        `SELECT 1 FROM bookings b JOIN properties p ON p.id = b.property_id
+         WHERE p.id = $1 AND p.host_id = $2 AND b.status = 'CONFIRMED'
+           AND b.check_out >= CURRENT_DATE LIMIT 1`,
+        [propertyId, hostId],
+      );
+      return rows.length > 0;
+    },
+
     // Soft delete: the row stays for booking history but disappears everywhere else. The host_id
-    // condition is the ownership check, in the same statement, so there is no gap.
+    // condition is the ownership check, in the same statement. Open requests are declined with it.
     async deleteProperty(propertyId, hostId) {
       const { rows } = await pg.query(
-        `UPDATE properties SET deleted_at = NOW(), is_active = FALSE
-         WHERE id = $1 AND host_id = $2 AND deleted_at IS NULL
-         RETURNING id`,
+        `WITH removed AS (
+           UPDATE properties SET deleted_at = NOW(), is_active = FALSE
+           WHERE id = $1 AND host_id = $2 AND deleted_at IS NULL
+           RETURNING id
+         ), declined AS (
+           UPDATE bookings SET status = 'REJECTED'
+           WHERE status = 'PENDING' AND property_id IN (SELECT id FROM removed)
+         )
+         SELECT id FROM removed`,
         [propertyId, hostId],
       );
       return rows.length > 0;
@@ -226,7 +249,13 @@ function createPropertyRepository(pg) {
            (SELECT COALESCE(JSON_AGG(JSONB_BUILD_OBJECT('id', a.id, 'name', a.name)
               ORDER BY a.name), '[]')
             FROM property_amenities pa JOIN amenities a ON a.id = pa.amenity_id
-            WHERE pa.property_id = p.id) AS amenities
+            WHERE pa.property_id = p.id) AS amenities,
+           (SELECT COALESCE(JSON_AGG(JSONB_BUILD_OBJECT(
+              'check_in', TO_CHAR(b.check_in, 'YYYY-MM-DD'),
+              'check_out', TO_CHAR(b.check_out, 'YYYY-MM-DD')) ORDER BY b.check_in), '[]')
+            FROM bookings b
+            WHERE b.property_id = p.id AND b.status = 'CONFIRMED'
+              AND b.check_out >= CURRENT_DATE) AS booked
          FROM properties p
          JOIN users u ON p.host_id = u.id
          WHERE p.id = $1 AND ${PUBLIC}`,

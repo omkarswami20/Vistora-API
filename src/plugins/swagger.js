@@ -22,6 +22,7 @@ async function swaggerPlugin(fastify) {
       tags: [
         { name: 'Auth', description: 'Registration, OTP + MPIN login, token refresh, logout' },
         { name: 'Properties', description: 'Browse and manage property listings' },
+        { name: 'Bookings', description: 'Request, confirm and cancel stays' },
         { name: 'Admin', description: 'Admin-only user management' },
         { name: 'Health', description: 'Liveness and database checks' },
       ],

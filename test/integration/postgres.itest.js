@@ -291,6 +291,63 @@ describe('against a real Postgres', () => {
     assert.deepEqual(fetched.rawPayload, png);
   });
 
+  it('books a stay without ever double booking, and shares phones only when confirmed', async () => {
+    const hostToken = host.session.accessToken;
+    const ask = async (mobile, checkIn, checkOut) => {
+      const user = await register('GUEST', mobile);
+      const ticket = await otpTicket(mobile, '123456');
+      const session = await request('POST', '/api/auth/mpin/set', {
+        payload: { mobile, otpTicket: ticket, mpin: '1234' },
+      });
+      const token = session.json().accessToken;
+      const properties = (await request('GET', '/api/properties?q=Cheap')).json().properties;
+      const response = await request('POST', '/api/bookings', {
+        token,
+        payload: {
+          property_id: properties[0].id,
+          check_in: checkIn,
+          check_out: checkOut,
+          guests: 1,
+        },
+      });
+      assert.equal(response.statusCode, 201, `${user.id} ${response.body}`);
+      return { token, booking: response.json().booking, propertyId: properties[0].id };
+    };
+
+    const first = await ask('9100000011', '2099-01-10', '2099-01-13');
+    const second = await ask('9100000012', '2099-01-12', '2099-01-14');
+    assert.equal(first.booking.total_price, '1500.00');
+    assert.equal(first.booking.host_mobile, null);
+
+    // Both requests are accepted at the same moment: the constraint lets exactly one through.
+    const accept = ({ booking }) =>
+      request('PATCH', `/api/bookings/${booking.id}`, {
+        token: hostToken,
+        payload: { action: 'confirm' },
+      });
+    const results = await Promise.all([accept(first), accept(second)]);
+    assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 409]);
+    const winner = results.find((r) => r.statusCode === 200).json().booking;
+    assert.equal(winner.host_mobile, host.mobile);
+
+    const details = (await request('GET', `/api/properties/${first.propertyId}`)).json();
+    assert.equal(details.property.booked.length, 1);
+    const search = await request('GET', '/api/properties?check_in=2099-01-12&check_out=2099-01-13');
+    assert.ok(!search.json().properties.some((p) => p.id === first.propertyId));
+    const blocked = await request('DELETE', `/api/properties/${first.propertyId}`, {
+      token: hostToken,
+    });
+    assert.equal(blocked.statusCode, 409, blocked.body);
+
+    // A third account cannot touch someone else's booking.
+    const third = await ask('9100000013', '2099-02-01', '2099-02-02');
+    const stranger = await request('PATCH', `/api/bookings/${winner.id}`, {
+      token: third.token,
+      payload: { action: 'cancel' },
+    });
+    assert.equal(stranger.statusCode, 404, stranger.body);
+  });
+
   it('suspends a user and blocks them straight away', async () => {
     await pool.query(
       `INSERT INTO users (name, email, mobile, role, is_verified)

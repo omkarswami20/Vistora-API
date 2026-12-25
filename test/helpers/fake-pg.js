@@ -182,7 +182,8 @@ async function createFakePg() {
       )
     )
       return rows(state.properties.filter((x) => x.id === p1 && x.host_id === p2));
-    if (/^UPDATE properties SET deleted_at = NOW\(\)/.test(q)) {
+    if (/^SELECT 1 FROM bookings/.test(q)) return rows([]);
+    if (/^WITH removed AS \( UPDATE properties SET deleted_at/.test(q)) {
       const index = state.properties.findIndex((x) => x.id === p1 && x.host_id === p2);
       if (index === -1) return rows([]);
       state.properties.splice(index, 1);
