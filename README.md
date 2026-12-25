@@ -46,7 +46,14 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 | `POST /api/properties` | HOST | List a property with images and amenities |
 | `GET /api/properties/my-properties` | HOST | The host's own listings |
 | `PATCH`, `DELETE /api/properties/:id` | HOST (owner) | Edit or delete a listing |
-| `PATCH /api/admin/users/:id/suspend` | ADMIN | Suspend or unsuspend a user and revoke their sessions |
+| `GET /api/auth/me` | logged in | The signed-in user |
+| `POST /api/properties/photos`, `GET /photos/:id` | HOST / public | Upload and serve listing photos |
+| `POST /api/properties/generate-description` | HOST | AI draft of a description |
+| `POST`, `GET /api/bookings` | GUEST / GUEST, HOST | Request a stay; list trips or requests |
+| `PATCH /api/bookings/:id` | GUEST, HOST | Confirm, reject or cancel |
+| `GET /api/admin/stats`, `/users`, `/properties`, `/audit` | ADMIN | Overview, lists and audit log |
+| `PATCH /api/admin/users/:id/suspend`, `POST /users/:id/reset-mpin` | ADMIN | Suspend or restore; clear an MPIN |
+| `PATCH /api/admin/properties/:id/visibility` | ADMIN | Hide or restore a listing |
 
 ## Security at a glance
 

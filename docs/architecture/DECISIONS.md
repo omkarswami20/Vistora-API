@@ -80,4 +80,6 @@ Each run uses its own schema and drops it, so it cannot damage existing tables.
 9. `feat/notifications-chat`: Socket.IO, saved messages, unread count.
 10. `chore/release`: Dockerfile, readiness check, seed data, README, interview guide.
 
-Out of scope: real SMS OTP and image file uploads (images are URLs).
+Done so far: 1, 2, 3, 4 and 8. Image upload was added in step 3 (stored in Postgres).
+
+Out of scope: real SMS OTP.
