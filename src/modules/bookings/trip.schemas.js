@@ -35,8 +35,11 @@ const message = z.object({
   created_at: isoDate,
 });
 
+const payment = z.object({ reference: z.string(), amount: z.string(), paid_at: isoDate });
+
 const responses = {
-  trip: z.object({ booking, guide: guide.nullable() }),
+  trip: z.object({ booking, guide: guide.nullable(), payment: payment.nullable() }),
+  payment: z.object({ payment }),
   guide: z.object({ guide: guide.nullable() }),
   messages: z.object({ messages: z.array(message) }),
   message: z.object({ message }),

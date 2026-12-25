@@ -31,3 +31,9 @@ No payment, no expiry of unanswered requests, no notifications.
 
 The browser polls the chat every few seconds. No WebSocket: less to run, and a few seconds of delay is
 fine here.
+
+## Payment (pretend)
+
+`POST /:id/pay` records a payment for a CONFIRMED stay. No money moves and no card data is collected.
+The amount is the booking total, and the primary key on `booking_id` allows only one payment.
+A real gateway would add an order step and a signed webhook.

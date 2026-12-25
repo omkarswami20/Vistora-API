@@ -29,6 +29,21 @@ function createTripRepository(pg) {
       );
     },
 
+    findPayment(bookingId) {
+      return one('SELECT reference, amount, paid_at FROM payments WHERE booking_id = $1', [
+        bookingId,
+      ]);
+    },
+
+    // The primary key makes a second payment impossible: it returns null.
+    addPayment(bookingId, amount, reference) {
+      return one(
+        `INSERT INTO payments (booking_id, amount, reference) VALUES ($1, $2, $3)
+         ON CONFLICT (booking_id) DO NOTHING RETURNING reference, amount, paid_at`,
+        [bookingId, amount, reference],
+      );
+    },
+
     // The newest 200, oldest first.
     async listMessages(bookingId) {
       const { rows } = await pg.query(

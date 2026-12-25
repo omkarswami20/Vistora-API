@@ -25,3 +25,14 @@ size. With many open chats I would move to Socket.IO with a Redis adapter.
 
 **How do you stop someone reading another guest's chat?** Every trip route first loads the booking and
 checks the caller is its guest or host. Anyone else gets the same 404 as a missing booking.
+
+## Payment
+
+**Is this real payment?** No, and say so. It records that the guest paid, with a test reference.
+
+**What changes for Razorpay or Stripe?** Create an order on the server, let the gateway's own page take
+the card, and mark it paid only from a webhook whose signature is verified. Make the webhook safe to
+receive twice.
+
+**Two clicks on Pay?** `booking_id` is the primary key and the insert uses `ON CONFLICT DO NOTHING`, so
+the second click gets 409.

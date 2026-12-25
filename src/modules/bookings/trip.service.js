@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const AppError = require('../../utils/appError');
 const { assertAllowedContent } = require('../../utils/contentPolicy');
 
@@ -18,7 +19,20 @@ function createTripService({ tripRepository, bookingService }) {
       // The exact address and Wi-Fi are for confirmed guests only.
       const guide =
         booking.status === 'CONFIRMED' ? await tripRepository.findGuide(booking.property_id) : null;
-      return { booking, guide };
+      return { booking, guide, payment: await tripRepository.findPayment(bookingId) };
+    },
+
+    // Pretend payment: the amount comes from the booking, never from the client.
+    async pay(userId, bookingId) {
+      const booking = await bookingService.getForParty(userId, bookingId);
+      if (booking.side !== 'GUEST') throw new AppError('Only the guest can pay', 403);
+      if (booking.status !== 'CONFIRMED') {
+        throw new AppError('You can pay once the stay is confirmed', 409);
+      }
+      const reference = `TEST-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+      const payment = await tripRepository.addPayment(bookingId, booking.total_price, reference);
+      if (!payment) throw new AppError('This stay is already paid', 409);
+      return payment;
     },
 
     async getGuide(hostId, propertyId) {

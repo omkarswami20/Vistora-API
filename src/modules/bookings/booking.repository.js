@@ -5,7 +5,8 @@ const COLUMNS = `b.id, b.property_id, b.guest_id, b.guests, b.total_price, b.sta
 const DETAILS = `SELECT ${COLUMNS}, p.title, p.location, p.host_id,
     (SELECT url FROM property_images pi WHERE pi.property_id = p.id ORDER BY pi.id LIMIT 1) AS image,
     g.name AS guest_name, g.mobile AS guest_mobile,
-    h.name AS host_name, h.mobile AS host_mobile
+    h.name AS host_name, h.mobile AS host_mobile,
+    EXISTS (SELECT 1 FROM payments pay WHERE pay.booking_id = b.id) AS paid
   FROM bookings b
   JOIN properties p ON p.id = b.property_id
   JOIN users g ON g.id = b.guest_id

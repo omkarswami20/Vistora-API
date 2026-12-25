@@ -3,6 +3,10 @@ function createTripController(tripService) {
     getTrip(request) {
       return tripService.getTrip(request.user.id, request.params.id);
     },
+    async pay(request, reply) {
+      const payment = await tripService.pay(request.user.id, request.params.id);
+      return reply.code(201).send({ payment });
+    },
     async getGuide(request) {
       return { guide: await tripService.getGuide(request.user.id, request.params.id) };
     },

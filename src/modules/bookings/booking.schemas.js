@@ -41,6 +41,7 @@ const booking = z.object({
   guest_mobile: z.string().nullable(),
   host_name: z.string(),
   host_mobile: z.string().nullable(),
+  paid: z.boolean(),
 });
 
 const responses = {

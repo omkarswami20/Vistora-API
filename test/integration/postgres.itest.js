@@ -386,6 +386,15 @@ describe('against a real Postgres', () => {
       [false, true],
     );
 
+    // Pretend payment: only the guest, only once.
+    const pay = (token) => request('POST', `/api/bookings/${winner.id}/pay`, { token });
+    assert.equal((await pay(hostToken)).statusCode, 403);
+    const paid = await pay(guest1.token);
+    assert.equal(paid.statusCode, 201, paid.body);
+    assert.equal(paid.json().payment.amount, winner.total_price);
+    assert.equal((await pay(guest1.token)).statusCode, 409);
+    assert.equal((await trip(guest1)).booking.paid, true);
+
     // A third account cannot touch someone else's booking.
     const third = await ask('9100000013', '2099-02-01', '2099-02-02');
     const stranger = await request('PATCH', `/api/bookings/${winner.id}`, {

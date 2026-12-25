@@ -24,6 +24,17 @@ async function tripRoutes(fastify, { controller }) {
     handler: controller.getTrip,
   });
 
+  fastify.post('/:id/pay', {
+    onRequest: member(),
+    schema: docs(
+      'Pay for a confirmed stay (pretend)',
+      'No money moves and no card details are accepted. The amount is the booking total.\n\n' +
+        '**Errors:** 401, 403 not the guest, 404, 409 not confirmed or already paid.',
+      { params: bookingIdParams, response: ok(responses.payment, 201) },
+    ),
+    handler: controller.pay,
+  });
+
   // `:id` here is a property id.
   fastify.get('/guides/:id', {
     onRequest: member(),
