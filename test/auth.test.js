@@ -60,7 +60,7 @@ describe('auth: registration', () => {
 
     assert.equal(res.statusCode, 201);
     const { user } = res.json();
-    assert.equal(user.role, 'GUEST');
+    assert.equal(user.role, 'MEMBER');
     assert.equal(user.mpin_hash, undefined);
     assert.match(user.created_at, /^\d{4}-\d{2}-\d{2}T/); // Date serialized as ISO string
   });

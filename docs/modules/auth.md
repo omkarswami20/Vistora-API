@@ -7,7 +7,7 @@
 
 ```
 register -> otp/request -> otp/verify -+-> ADMIN: session
-                                       +-> GUEST/HOST: otpTicket -> mpin/set or mpin/verify -> session
+                                       +-> member: otpTicket -> mpin/set or mpin/verify -> session
 session -> refresh (rotates) -> logout / logout-all
 ```
 

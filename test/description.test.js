@@ -1,6 +1,6 @@
 const { describe, it, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildTestApp, login } = require('./helpers/build-test-app');
+const { buildTestApp, login, adminToken } = require('./helpers/build-test-app');
 
 const llmEnv = {
   LLM_API_KEY: 'test-key',
@@ -20,8 +20,8 @@ describe('properties: AI description', () => {
     ({ app } = await buildTestApp(env));
   }
 
-  async function generate({ mobile = '9000000001', otp = '123456', body = payload } = {}) {
-    const { accessToken } = await login(app, mobile, otp);
+  async function generate({ token, body = payload } = {}) {
+    const accessToken = token ?? (await login(app, '9000000001', '123456')).accessToken;
     return app.inject({
       method: 'POST',
       url: '/api/properties/generate-description',
@@ -57,9 +57,9 @@ describe('properties: AI description', () => {
     assert.deepEqual((await generate()).json(), { description: 'Fenced.' });
   });
 
-  it('is forbidden for a guest and never calls the LLM', async () => {
+  it('is forbidden for an admin and never calls the LLM', async () => {
     await start();
-    const res = await generate({ mobile: '9000000002', otp: '123456' });
+    const res = await generate({ token: await adminToken(app) });
     assert.equal(res.statusCode, 403);
     assert.equal(fetchMock.mock.callCount(), 0);
   });

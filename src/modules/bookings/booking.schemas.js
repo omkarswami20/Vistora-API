@@ -20,11 +20,14 @@ const createBookingBody = z
   .strict();
 
 const bookingIdParams = z.object({ id: z.coerce.number().int().positive() });
+const listQuery = z.object({ as: z.enum(['guest', 'host']).default('guest') });
 const actionBody = z.object({ action: z.enum(['confirm', 'reject', 'cancel']) }).strict();
 
 const booking = z.object({
   id: z.number().int(),
   property_id: z.number().int(),
+  // Which side of the stay the caller is on.
+  side: z.enum(['GUEST', 'HOST']),
   title: z.string(),
   location: z.string(),
   image: z.string().nullable(),
@@ -45,4 +48,4 @@ const responses = {
   many: z.object({ bookings: z.array(booking) }),
 };
 
-module.exports = { createBookingBody, bookingIdParams, actionBody, responses };
+module.exports = { createBookingBody, bookingIdParams, listQuery, actionBody, responses };

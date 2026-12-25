@@ -101,7 +101,7 @@ function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
   }
 
   return {
-    async registerUser({ name, email, mobile, role }) {
+    async registerUser({ name, email, mobile }) {
       if (await authRepository.findUserByMobile(mobile)) {
         throw new AppError('Mobile number is already registered', 409);
       }
@@ -109,7 +109,7 @@ function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
         throw new AppError('Email is already registered', 409);
       }
 
-      return authRepository.createUser({ name, email, mobile, role });
+      return authRepository.createUser({ name, email, mobile, role: 'MEMBER' });
     },
 
     async requestOtp({ mobile }) {

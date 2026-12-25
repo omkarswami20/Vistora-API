@@ -15,7 +15,7 @@ async function propertyRoutes(fastify, { controller }) {
   // Auth + role run in `onRequest`, i.e. before the body is parsed or validated.
   // A function, so every route gets its OWN array. The rate-limit plugin appends its hook to the
   // array in place: with a shared one, the AI limit would also apply to every other host route.
-  const hostOnly = () => [fastify.authenticate, fastify.requireRole(['HOST'])];
+  const memberOnly = () => [fastify.authenticate, fastify.requireRole(['MEMBER'])];
 
   // ---- public ----
   fastify.get('/', {
@@ -50,15 +50,15 @@ async function propertyRoutes(fastify, { controller }) {
   );
 
   fastify.post('/photos', {
-    onRequest: hostOnly(),
+    onRequest: memberOnly(),
     config: { rateLimit: { max: 40, timeWindow: '1 minute' } },
     schema: {
       tags: ['Properties'],
-      summary: 'Upload a listing photo (HOST only)',
+      summary: 'Upload a listing photo (members only)',
       description:
         'Body: the image itself, with `Content-Type` image/jpeg, image/png or image/webp, 3 MB ' +
         'at most. Put the returned `url` in `images`.\n\n**Errors:** 400 not an image, 401, ' +
-        '403 not a HOST, 413 too large.',
+        '403 not a member, 413 too large.',
       security: secured,
       response: { 201: responses.uploaded, ...errorResponses },
     },
@@ -78,7 +78,7 @@ async function propertyRoutes(fastify, { controller }) {
   // ---- host only ----
   // Limited per host, not per IP: every call spends LLM quota.
   fastify.post('/generate-description', {
-    onRequest: hostOnly(),
+    onRequest: memberOnly(),
     config: {
       rateLimit: {
         max: 5,
@@ -92,10 +92,10 @@ async function propertyRoutes(fastify, { controller }) {
     },
     schema: {
       tags: ['Properties'],
-      summary: 'Draft a listing description with AI (HOST only, 5/min)',
+      summary: 'Draft a listing description with AI (members only, 5/min)',
       description:
         'Returns a draft for the host to review. Nothing is saved.\n\n' +
-        '**Errors:** 400 invalid body, 401, 403 not a HOST, 429 more than 5 a minute, 502 AI error or ' +
+        '**Errors:** 400 invalid body, 401, 403 not a member, 429 more than 5 a minute, 502 AI error or ' +
         'unusable reply, 503 AI not configured or busy, 504 AI timeout.',
       security: secured,
       body: generateDescriptionBody,
@@ -105,13 +105,13 @@ async function propertyRoutes(fastify, { controller }) {
   });
 
   fastify.post('/', {
-    onRequest: hostOnly(),
+    onRequest: memberOnly(),
     schema: {
       tags: ['Properties'],
-      summary: 'List a new property (HOST only)',
+      summary: 'List a new property (members only)',
       description:
         'Saves the property, images and amenities in one transaction. The host comes from the token.\n\n' +
-        '**Errors:** 400 invalid body, 401, 403 not a HOST. An unknown amenity id returns 400.',
+        '**Errors:** 400 invalid body, 401, 403 not a member. An unknown amenity id returns 400.',
       security: secured,
       body: createPropertyBody,
       response: { 201: responses.created, ...errorResponses },
@@ -120,11 +120,11 @@ async function propertyRoutes(fastify, { controller }) {
   });
 
   fastify.get('/my-properties', {
-    onRequest: hostOnly(),
+    onRequest: memberOnly(),
     schema: {
       tags: ['Properties'],
-      summary: "View the logged-in host's own listings (HOST only)",
-      description: 'Includes inactive listings.\n\n**Errors:** 401, 403 not a HOST.',
+      summary: "View the logged-in host's own listings (members only)",
+      description: 'Includes inactive listings.\n\n**Errors:** 401, 403 not a member.',
       security: secured,
       response: { 200: responses.mine, ...errorResponses },
     },
@@ -133,20 +133,20 @@ async function propertyRoutes(fastify, { controller }) {
 
   // Alias kept for backward compatibility (hidden from the docs to avoid duplicates)
   fastify.get('/host/my-properties', {
-    onRequest: hostOnly(),
+    onRequest: memberOnly(),
     schema: { hide: true, response: { 200: responses.mine, ...errorResponses } },
     handler: controller.getMyProperties,
   });
 
   // ---- parameterized ----
   fastify.patch('/:id', {
-    onRequest: hostOnly(),
+    onRequest: memberOnly(),
     schema: {
       tags: ['Properties'],
-      summary: 'Edit your own listing (HOST only)',
+      summary: 'Edit your own listing (members only)',
       description:
         'Send only the fields to change. `images` and `amenity_ids` replace the whole list.\n\n' +
-        '**Errors:** 400 invalid or empty body or unknown amenity, 401, 403 not a HOST, ' +
+        '**Errors:** 400 invalid or empty body or unknown amenity, 401, 403 not a member, ' +
         '404 missing or not yours.',
       security: secured,
       params: propertyIdParams,
@@ -157,13 +157,13 @@ async function propertyRoutes(fastify, { controller }) {
   });
 
   fastify.delete('/:id', {
-    onRequest: hostOnly(),
+    onRequest: memberOnly(),
     schema: {
       tags: ['Properties'],
-      summary: 'Delete your own listing (HOST only)',
+      summary: 'Delete your own listing (members only)',
       description:
         'Removes the listing from the site. Its history is kept.\n\n' +
-        '**Errors:** 400 invalid id, 401, 403 not a HOST, 404 missing or not yours.',
+        '**Errors:** 400 invalid id, 401, 403 not a member, 404 missing or not yours.',
       security: secured,
       params: propertyIdParams,
       response: { 200: responses.deleted, ...errorResponses },

@@ -1,7 +1,7 @@
 const { describe, it, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
-const { buildTestApp, login } = require('./helpers/build-test-app');
+const { buildTestApp, login, adminToken } = require('./helpers/build-test-app');
 const { loadConfig } = require('../src/config/env');
 
 describe('authentication and authorization hooks', () => {
@@ -42,18 +42,18 @@ describe('authentication and authorization hooks', () => {
     assert.equal(res.statusCode, 401);
   });
 
-  it('403 when a GUEST calls a HOST-only route', async () => {
-    const guest = await login(app, '9000000002', '123456');
-    const res = await get('/api/properties/my-properties', guest.accessToken);
+  it('403 when an ADMIN calls a member-only route', async () => {
+    const admin = await adminToken(app);
+    const res = await get('/api/properties/my-properties', admin);
     assert.equal(res.statusCode, 403);
   });
 
   it('checks auth BEFORE validating the body (403 beats 400)', async () => {
-    const guest = await login(app, '9000000002', '123456');
+    const admin = await adminToken(app);
     const res = await app.inject({
       method: 'POST',
       url: '/api/properties',
-      headers: { authorization: `Bearer ${guest.accessToken}` },
+      headers: { authorization: `Bearer ${admin}` },
       payload: { title: '' }, // invalid body, but the caller is not allowed in at all
     });
     assert.equal(res.statusCode, 403);
@@ -68,7 +68,7 @@ describe('authentication and authorization hooks', () => {
     assert.equal(res.json().message, 'This account has been suspended');
   });
 
-  it('admin-only route: HOST is rejected, ADMIN can suspend a user', async () => {
+  it('admin-only route: a member is rejected, ADMIN can suspend a user', async () => {
     const host = await login(app, '9000000001', '123456');
     const denied = await app.inject({
       method: 'PATCH',

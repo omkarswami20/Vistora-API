@@ -1,6 +1,6 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildTestApp, login } = require('./helpers/build-test-app');
+const { buildTestApp, login, adminToken } = require('./helpers/build-test-app');
 
 describe('properties: public detail endpoint', () => {
   let app;
@@ -40,14 +40,14 @@ describe('properties: edit and delete', () => {
   let pg;
   let owner;
   let otherHost;
-  let guest;
+  let admin;
 
   before(async () => {
     ({ app, pg } = await buildTestApp());
     pg.state.users.push({ ...pg.state.users[1], id: 9, mobile: '9000000009' });
     owner = (await login(app, '9000000001', '123456')).accessToken;
     otherHost = (await login(app, '9000000009', '123456')).accessToken;
-    guest = (await login(app, '9000000002', '123456')).accessToken;
+    admin = await adminToken(app);
   });
   after(() => app.close());
 
@@ -59,9 +59,9 @@ describe('properties: edit and delete', () => {
       payload,
     });
 
-  it('requires a logged-in HOST', async () => {
+  it('requires a logged-in member', async () => {
     assert.equal((await send('PATCH', 1, undefined, { title: 'New' })).statusCode, 401);
-    assert.equal((await send('DELETE', 1, guest)).statusCode, 403);
+    assert.equal((await send('DELETE', 1, admin)).statusCode, 403);
   });
 
   it('hides other hosts listings behind a 404 and changes nothing', async () => {

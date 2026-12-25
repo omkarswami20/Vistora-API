@@ -7,10 +7,10 @@ and `llm.client.js` for AI drafts.
 |---|---|
 | `GET /` with `q`, `min_price`, `max_price`, `guests`, `amenities`, `check_in`, `check_out`, `sort` | public |
 | `GET /:id`, `/amenities`, `/photos/:id` | public |
-| `POST /`, `PATCH /:id`, `DELETE /:id` | HOST (owner) |
-| `GET /my-properties` | HOST |
-| `POST /photos` (raw image, 3 MB) | HOST |
-| `POST /generate-description` | HOST, 5/min |
+| `POST /`, `PATCH /:id`, `DELETE /:id` | member (owner) |
+| `GET /my-properties` | member |
+| `POST /photos` (raw image, 3 MB) | member |
+| `POST /generate-description` | member, 5/min |
 
 ## Rules
 - Public means: active, not deleted, not hidden by an admin, host not suspended.

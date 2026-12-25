@@ -16,7 +16,6 @@ const registerBody = z
       .max(100, 'Name cannot exceed 100 characters'),
     email: z.string().trim().email('Please provide a valid email address').max(150),
     mobile: mobileSchema,
-    role: z.enum(['GUEST', 'HOST']).default('GUEST'),
   })
   .strict();
 
@@ -53,7 +52,7 @@ const responses = {
   me: z.object({ user: userSchema }),
   register: z.object({ message: z.string(), user: userSchema }),
   otpRequest: z.object({ message: z.string(), otpSent: z.boolean(), role: z.string() }),
-  // ADMIN gets tokens straight away; GUEST / HOST get a short-lived otpTicket + next step.
+  // ADMIN gets tokens straight away; Members get a short-lived otpTicket + next step.
   otpVerify: z.object({
     message: z.string(),
     role: z.string().optional(),

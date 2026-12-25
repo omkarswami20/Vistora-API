@@ -4,8 +4,8 @@
 
 | Endpoint (under `/api/bookings`) | Access |
 |---|---|
-| `POST /` | GUEST |
-| `GET /` | GUEST (own trips), HOST (requests for own listings) |
+| `POST /` | member (not for your own place) |
+| `GET /` | member: `?as=guest` own trips, `?as=host` stays at own listings |
 | `PATCH /:id` `{ action }` | the guest or host of that booking |
 
 ```

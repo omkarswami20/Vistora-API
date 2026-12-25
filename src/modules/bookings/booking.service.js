@@ -7,6 +7,13 @@ function withContactRules(booking) {
   return { ...booking, guest_mobile: null, host_mobile: null };
 }
 
+// One account can be either side of a stay, so the side comes from the booking, not the account.
+const sideOf = (booking, userId) => (booking.host_id === userId ? 'HOST' : 'GUEST');
+const forViewer = (booking, userId) => ({
+  ...withContactRules(booking),
+  side: sideOf(booking, userId),
+});
+
 const datesTaken = () => new AppError('Those dates are already booked', 409);
 
 function createBookingService({ bookingRepository }) {
@@ -16,6 +23,7 @@ function createBookingService({ bookingRepository }) {
 
       const property = await bookingRepository.findBookableProperty(propertyId);
       if (!property) throw new AppError('Property not found', 404);
+      if (property.host_id === guestId) throw new AppError('You cannot book your own place', 400);
       if (guests > property.max_guests) {
         throw new AppError(`This place takes at most ${property.max_guests} guests`, 400);
       }
@@ -34,24 +42,23 @@ function createBookingService({ bookingRepository }) {
         guests,
         total,
       });
-      return withContactRules(await bookingRepository.findById(id));
+      return forViewer(await bookingRepository.findById(id), guestId);
     },
 
-    async listBookings(user) {
+    async listBookings(userId, as) {
       const bookings =
-        user.role === 'HOST'
-          ? await bookingRepository.listForHost(user.id)
-          : await bookingRepository.listForGuest(user.id);
-      return bookings.map(withContactRules);
+        as === 'host'
+          ? await bookingRepository.listForHost(userId)
+          : await bookingRepository.listForGuest(userId);
+      return bookings.map((booking) => forViewer(booking, userId));
     },
 
     async act(user, bookingId, action) {
       const booking = await bookingRepository.findById(bookingId);
-      const isParty =
-        booking && (user.role === 'HOST' ? booking.host_id : booking.guest_id) === user.id;
+      const isParty = booking && [booking.guest_id, booking.host_id].includes(user.id);
       if (!isParty) throw new AppError('Booking not found', 404);
 
-      const status = nextStatus(booking, action, user.role);
+      const status = nextStatus(booking, action, sideOf(booking, user.id));
       try {
         if (!(await bookingRepository.updateStatus(bookingId, booking.status, status))) {
           throw new AppError('This booking has just changed. Please reload', 409);
@@ -61,7 +68,7 @@ function createBookingService({ bookingRepository }) {
         if (error.code === '23P01') throw datesTaken();
         throw error;
       }
-      return withContactRules({ ...booking, status });
+      return forViewer({ ...booking, status }, user.id);
     },
   };
 }

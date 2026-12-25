@@ -6,7 +6,7 @@ function createBookingController(bookingService) {
     },
 
     async list(request) {
-      return { bookings: await bookingService.listBookings(request.user) };
+      return { bookings: await bookingService.listBookings(request.user.id, request.query.as) };
     },
 
     async act(request) {

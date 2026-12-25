@@ -83,3 +83,8 @@ Each run uses its own schema and drops it, so it cannot damage existing tables.
 Done so far: 1, 2, 3, 4 and 8. Image upload was added in step 3 (stored in Postgres).
 
 Out of scope: real SMS OTP.
+
+### One account for booking and hosting
+Asking people to pick guest or host at sign-up confused them, and one person often does both. Roles are
+now `MEMBER` and `ADMIN` (migration 007). Which side of a booking someone is on comes from the booking
+itself, and nobody can book their own place.

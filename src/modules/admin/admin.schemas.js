@@ -15,7 +15,7 @@ const suspendUserBody = z
 const visibilityBody = z.object({ hidden: z.boolean() }).strict();
 
 const search = z.string().trim().max(100).optional();
-const userQuery = z.object({ q: search, role: z.enum(['GUEST', 'HOST', 'ADMIN']).optional() });
+const userQuery = z.object({ q: search, role: z.enum(['MEMBER', 'ADMIN']).optional() });
 const propertyQuery = z.object({ q: search });
 
 const count = z.number().int();
@@ -24,7 +24,7 @@ const responses = {
   suspended: z.object({ message: z.string(), user: userSchema }),
   stats: z.object({
     stats: z.object({
-      guests: count,
+      members: count,
       hosts: count,
       suspended: count,
       listings: count,

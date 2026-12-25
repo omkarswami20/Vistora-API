@@ -34,7 +34,7 @@ const userSchema = z.object({
   name: z.string(),
   email: z.string(),
   mobile: z.string(),
-  role: z.enum(['GUEST', 'HOST', 'ADMIN']),
+  role: z.enum(['MEMBER', 'ADMIN']),
   is_verified: z.boolean(),
   is_suspended: z.boolean().optional(),
   created_at: isoDate.optional(),

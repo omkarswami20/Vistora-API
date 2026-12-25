@@ -40,9 +40,9 @@ async function seed() {
       await pool.query(
         `INSERT INTO users (name, email, mobile, role, is_verified, mpin_hash)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        ['Demo Host', 'host@vistora.com', '9000000001', 'HOST', true, defaultMpinHash],
+        ['Demo Host', 'host@vistora.com', '9000000001', 'MEMBER', true, defaultMpinHash],
       );
-      console.log('✅ Demo Host seeded: mobile 9000000001 | OTP 123456 | MPIN 1234');
+      console.log('✅ Demo host seeded: mobile 9000000001 | OTP 123456 | MPIN 1234');
     }
 
     // Also reset MPIN for 9876543211 (Test Host) to 1234
@@ -57,7 +57,7 @@ async function seed() {
       await pool.query(
         `INSERT INTO users (name, email, mobile, role, is_verified, mpin_hash)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        ['Demo Guest', 'guest@vistora.com', '9000000002', 'GUEST', true, defaultMpinHash],
+        ['Demo Guest', 'guest@vistora.com', '9000000002', 'MEMBER', true, defaultMpinHash],
       );
       console.log('✅ Demo Guest seeded: mobile 9000000002 | OTP 123456 | MPIN 1234');
     }

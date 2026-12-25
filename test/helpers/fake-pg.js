@@ -24,8 +24,8 @@ async function createFakePg() {
 
   const state = {
     users: [
-      makeUser(1, 'Demo Guest', '9000000002', 'GUEST'),
-      makeUser(2, 'Demo Host', '9000000001', 'HOST'),
+      makeUser(1, 'Demo Guest', '9000000002', 'MEMBER'),
+      makeUser(2, 'Demo Host', '9000000001', 'MEMBER'),
       makeUser(3, 'Demo Admin', '9000000000', 'ADMIN'),
     ],
     refreshTokens: [],

@@ -21,8 +21,8 @@ function createAdminRepository(pg) {
 
     stats() {
       return one(`SELECT
-        (SELECT COUNT(*) FROM users WHERE role = 'GUEST')::int AS guests,
-        (SELECT COUNT(*) FROM users WHERE role = 'HOST')::int AS hosts,
+        (SELECT COUNT(*) FROM users WHERE role = 'MEMBER')::int AS members,
+        (SELECT COUNT(DISTINCT host_id) FROM properties WHERE deleted_at IS NULL)::int AS hosts,
         (SELECT COUNT(*) FROM users WHERE is_suspended)::int AS suspended,
         (SELECT COUNT(*) FROM properties WHERE deleted_at IS NULL)::int AS listings,
         (SELECT COUNT(*) FROM properties WHERE deleted_at IS NULL AND admin_hidden)::int AS hidden,

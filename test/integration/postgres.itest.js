@@ -33,9 +33,9 @@ function request(method, url, { payload, token } = {}) {
   });
 }
 
-async function register(role, mobile) {
+async function register(label, mobile) {
   const response = await request('POST', '/api/auth/register', {
-    payload: { name: `${role} user`, email: `${mobile}@example.com`, mobile, role },
+    payload: { name: `${label} user`, email: `${mobile}@example.com`, mobile },
   });
   assert.equal(response.statusCode, 201, response.body);
   return response.json().user;
@@ -104,7 +104,7 @@ describe('against a real Postgres', () => {
 
   it('rejects a duplicate registration', async () => {
     const response = await request('POST', '/api/auth/register', {
-      payload: { name: 'Again', email: 'other@example.com', mobile: host.mobile, role: 'HOST' },
+      payload: { name: 'Again', email: 'other@example.com', mobile: host.mobile },
     });
     assert.equal(response.statusCode, 409, response.body);
   });
@@ -339,6 +339,20 @@ describe('against a real Postgres', () => {
     });
     assert.equal(blocked.statusCode, 409, blocked.body);
 
+    // The same account can host, but not book its own place.
+    const own = await request('POST', '/api/bookings', {
+      token: hostToken,
+      payload: {
+        property_id: first.propertyId,
+        check_in: '2099-03-01',
+        check_out: '2099-03-02',
+        guests: 1,
+      },
+    });
+    assert.equal(own.statusCode, 400, own.body);
+    const hosting = await request('GET', '/api/bookings?as=host', { token: hostToken });
+    assert.ok(hosting.json().bookings.every((b) => b.side === 'HOST'));
+
     // A third account cannot touch someone else's booking.
     const third = await ask('9100000013', '2099-02-01', '2099-02-02');
     const stranger = await request('PATCH', `/api/bookings/${winner.id}`, {
@@ -386,8 +400,8 @@ describe('against a real Postgres', () => {
 
     const stats = await asAdmin('GET', '/api/admin/stats');
     assert.equal(stats.json().stats.hidden, 1, stats.body);
-    const users = await asAdmin('GET', '/api/admin/users?role=HOST');
-    assert.equal(users.json().users.length, 1, users.body);
+    const users = await asAdmin('GET', '/api/admin/users?role=MEMBER');
+    assert.ok(users.json().users.length > 1, users.body);
     const audit = (await asAdmin('GET', '/api/admin/audit')).json().entries;
     assert.deepEqual(
       audit.map((entry) => entry.action),

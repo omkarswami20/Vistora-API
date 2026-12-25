@@ -39,4 +39,16 @@ async function login(app, mobile, otp) {
   return session.json();
 }
 
-module.exports = { buildTestApp, login };
+// Admins log in with the OTP alone, so their token comes straight from /otp/verify.
+async function adminToken(app) {
+  const payload = { mobile: '9000000000' };
+  await app.inject({ method: 'POST', url: '/api/auth/otp/request', payload });
+  const verified = await app.inject({
+    method: 'POST',
+    url: '/api/auth/otp/verify',
+    payload: { ...payload, otp: '123456' },
+  });
+  return verified.json().accessToken;
+}
+
+module.exports = { buildTestApp, login, adminToken };
