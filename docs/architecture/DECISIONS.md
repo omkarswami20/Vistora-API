@@ -51,6 +51,12 @@ Enable with `DOCS_ENABLED=true`, ideally behind network-level access control.
 Kept deliberately (small team, raw SQL is explicit and reviewable). Zod validates at every edge. If
 the team grows, add JSDoc types or move to TypeScript module by module; do not mix an ORM in.
 
+### D8. Two test layers
+Unit tests use a fake `pg`, so they are fast and need nothing installed. Integration tests
+(`npm run test:integration`, run in CI) apply the real migrations to a real Postgres and drive the
+real app, which covers what a fake cannot: SQL syntax, constraints, transactions and races.
+Each run uses its own schema and drops it, so it cannot damage existing tables.
+
 ## Accepted trade-offs (known, not forgotten)
 
 | Trade-off | Why accepted | Revisit when |
@@ -59,14 +65,19 @@ the team grows, add JSDoc types or move to TypeScript module by module; do not m
 | Refresh reuse detection revokes all sessions, so two tabs refreshing at once can log out | Safer default against token theft | Add a short grace window (a few seconds) if users complain |
 | In-memory rate limit counters | One instance today | More than one instance or zero-downtime restarts matter: Redis store |
 | DB lookup on every authenticated request | Instant suspension | Read load matters: cache with a short TTL and explicit invalidation |
-| Migration SQL and repository SQL are tested only against the fake database | No database needed to run tests | Add integration tests against a real Postgres (Testcontainers / Neon branch) |
 
-## Roadmap (suggested order)
+## Roadmap (backend first, one branch per module)
 
-1. Real OTP provider (SMS/WhatsApp) behind the existing interface.
-2. Integration tests against real Postgres, run in CI (also validates the migrations).
-3. Dockerfile, `/health` readiness check wired to the platform, structured request ids in logs.
-4. Redis-backed rate limiting when running more than one instance.
-5. Property update/delete with ownership checks (host_id from the token, never from the body) and
-   tests that a host cannot modify another host's listing.
-6. Bookings: reuse the `availability` table, with a DB-level constraint against double booking.
+1. `chore/real-db-tests`: integration tests against real Postgres.
+2. `feat/auth-finish`: recheck auth, add `GET /me`.
+3. `feat/properties`: update/delete by owner, search and filters, blocked dates. Fix: an unknown
+   amenity id returns 500 instead of 400.
+4. `feat/bookings`: overlap prevention in the database, price calculation, state machine.
+5. `feat/booking-holds`: Redis 10-minute hold on dates.
+6. `feat/payments`: Razorpay test mode, signature check, idempotent callbacks.
+7. `feat/reviews`: after a completed booking, one per booking.
+8. `feat/admin-audit`: moderation, audit log, stats.
+9. `feat/notifications-chat`: Socket.IO, saved messages, unread count.
+10. `chore/release`: Dockerfile, readiness check, seed data, README, interview guide.
+
+Out of scope: real SMS OTP and image file uploads (images are URLs).

@@ -5,6 +5,10 @@
 
 **v2 changelog:** Prisma removed → raw SQL via `mysql2`. Auth rebuilt as OTP + MPIN flow (no passwords). Backend restructured to per-module `index.js` pattern. Frontend simplified to TanStack Query (RTK Query dropped). **Build order: backend first, frontend second.**
 
+> **Current stack (overrides the text below):** the backend is **Fastify 5 + PostgreSQL** (`pg`, raw
+> SQL), not Express + MySQL. Read the MySQL and Express snippets below as intent only. Build order
+> and status: [`docs/architecture/DECISIONS.md`](../architecture/DECISIONS.md#roadmap-backend-first-one-branch-per-module).
+
 ---
 
 ## 1. Product Overview

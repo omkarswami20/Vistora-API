@@ -11,7 +11,16 @@ cp .env.example .env   # fill in the values (see below)
 npm run migrate        # apply pending SQL migrations (src/db/migrations), safe to re-run
 npm run seed           # demo admin / host / guest accounts (refuses to run in production)
 npm run dev            # auto-reload, pretty logs
-npm run check          # lint + format check + tests, the same as CI (tests need no database)
+npm run check          # lint + format check + unit tests (no database needed)
+npm run test:integration   # real Postgres, needs TEST_DATABASE_URL (see below)
+```
+
+Integration tests use a throwaway Postgres. Each run creates its own schema and drops it afterwards.
+
+```bash
+docker run -d --name vistora-test-pg -e POSTGRES_PASSWORD=localtest -e POSTGRES_DB=vistora_test \
+  -p 127.0.0.1:55432:5432 postgres:17-alpine
+TEST_DATABASE_URL=postgres://postgres:localtest@127.0.0.1:55432/vistora_test npm run test:integration
 ```
 
 - API: `http://localhost:5000`

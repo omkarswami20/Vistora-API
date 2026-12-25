@@ -11,7 +11,8 @@ Start with `README.md` (setup, env table, deploy), `docs/architecture/ARCHITECTU
 
 ```
 npm run check     # lint + prettier check + tests: what CI runs. Run before every commit.
-npm test          # ~65 tests, no database (fake pg + app.inject)
+npm test          # unit tests, no database (fake pg + app.inject)
+npm run test:integration  # real Postgres; needs TEST_DATABASE_URL (see README)
 npm run migrate   # apply pending src/db/migrations/*.sql (needs a real DB in .env)
 npm run seed      # demo accounts; refuses in production
 ```
@@ -31,21 +32,20 @@ npm run seed      # demo accounts; refuses in production
   (conventional-style messages), show the dependency flow, and **ask before pushing**. Never push or
   change the remote without an explicit OK. Commits end with the `Co-Authored-By` trailer.
 
-## State (2026-12-20)
+## State (2026-12-25)
 
 Done: CORS allow-list, no debug route, fixed OTPs behind a provider that fails closed in
 production, per-account lockout, single-use OTP tickets, host contact no longer public, versioned
 migrations, `/docs` off in production, startup warnings for risky settings, ESLint + Prettier
 (layering rules), CI workflow (`.github/workflows/ci.yml`), clean `npm audit`.
 
-Not verified: the migration SQL and repository SQL have never been run against a real Postgres in
-this session (Docker was not running). Run `npm run migrate` against a throwaway database first.
+Verified: migrations and repository SQL pass against a real Postgres 17 (`test/integration`).
 
-Open (see `docs/architecture/DECISIONS.md` roadmap): real OTP provider, real-Postgres integration tests,
-Dockerfile, Redis rate limiting, property update/delete with ownership checks, bookings.
+Plan: backend first, one branch per module, each with interview notes in `docs/interview/`. The
+order is the roadmap in `docs/architecture/DECISIONS.md`. A module's fixes go on its own branch.
 
 ## Housekeeping questions for the user
 
 - `O:\projects\VistoraServer\Vistoro-Api\` is an old untracked copy of the project. Probably delete.
 - `@neon/config`, `@neon/env`, `neon.ts`, `.neon`: purpose unknown, left untouched.
-- Nothing has been pushed. `origin` is `omkarswami20/Vistora-API`.
+- `origin` is `omkarswami20/Vistora-API`; local `master` is ahead of it.
