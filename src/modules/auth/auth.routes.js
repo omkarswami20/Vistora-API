@@ -5,7 +5,6 @@ const {
   mpinSetBody,
   mpinVerifyBody,
   mpinUnlockBody,
-  refreshTokenBody,
   responses,
 } = require('./auth.schemas');
 const { errorResponses } = require('../../validators/common.validation');
@@ -23,10 +22,11 @@ const authRateLimit = {
 };
 
 const secured = [{ bearerAuth: [] }];
+const cookieSession = [{ refreshCookie: [] }];
 
 // Routes = the map of URL -> schema (validation, docs, response shape) -> hooks -> handler.
 // The Zod schemas run in Fastify's own validation step; nothing validates inside the handlers.
-async function authRoutes(fastify, { controller }) {
+async function authRoutes(fastify, { controller, requireTrustedOrigin }) {
   fastify.post('/register', {
     schema: {
       tags: ['Auth'],
@@ -57,14 +57,16 @@ async function authRoutes(fastify, { controller }) {
 
   fastify.post('/otp/verify', {
     config: authRateLimit,
+    onRequest: [requireTrustedOrigin],
     schema: {
       tags: ['Auth'],
-      summary: 'Verify OTP. ADMIN gets tokens; other users get a 2-minute otpTicket',
+      summary: 'Verify OTP. ADMIN gets a session; other users get a 2-minute otpTicket',
       description:
-        'ADMIN receives `user`, `accessToken` and `refreshToken`. Other users receive `status` ' +
-        '(`SET_MPIN_REQUIRED` or `ENTER_MPIN`) and a single-use `otpTicket`.\n\n' +
-        '**Errors:** 400 wrong OTP, 403 suspended, 404 unknown mobile, 429 rate limit or account locked, ' +
-        '503 no OTP provider configured.',
+        'ADMIN receives `user` and `accessToken`, plus the refresh token as an HttpOnly cookie. ' +
+        'Other users receive `status` (`SET_MPIN_REQUIRED` or `ENTER_MPIN`) and a single-use ' +
+        '`otpTicket`.\n\n' +
+        '**Errors:** 400 wrong OTP, 403 suspended or origin not allowed, 404 unknown mobile, ' +
+        '429 rate limit or account locked, 503 no OTP provider configured.',
       body: otpVerifyBody,
       response: { 200: responses.otpVerify, ...errorResponses },
     },
@@ -72,12 +74,15 @@ async function authRoutes(fastify, { controller }) {
   });
 
   fastify.post('/mpin/set', {
+    onRequest: [requireTrustedOrigin],
     schema: {
       tags: ['Auth'],
       summary: 'Set the 4-digit MPIN (needs otpTicket)',
       description:
-        'Stores the MPIN and returns a session. Only for accounts that have none.\n\n' +
-        '**Errors:** 401 ticket invalid, expired or already used, 403 suspended, 404 unknown mobile, ' +
+        'Stores the MPIN and starts a session (`accessToken` in the body, refresh token as an ' +
+        'HttpOnly cookie). Only for accounts that have none.\n\n' +
+        '**Errors:** 401 ticket invalid, expired or already used, 403 suspended or origin not allowed, ' +
+        '404 unknown mobile, ' +
         '409 MPIN already set, ' +
         '429 account locked.',
       body: mpinSetBody,
@@ -88,13 +93,15 @@ async function authRoutes(fastify, { controller }) {
 
   fastify.post('/mpin/verify', {
     config: authRateLimit,
+    onRequest: [requireTrustedOrigin],
     schema: {
       tags: ['Auth'],
       summary: 'Login with MPIN (needs otpTicket, rate limited: 5/min)',
       description:
-        'Login step 2 for returning users. A wrong MPIN does not use up the ticket.\n\n' +
-        '**Errors:** 400 wrong or unset MPIN, 401 ticket invalid, expired or used, 403 suspended, ' +
-        '404 unknown mobile, 429 rate limit or account locked.',
+        'Login step 2 for returning users. Returns `accessToken` and sets the refresh token as an ' +
+        'HttpOnly cookie. A wrong MPIN does not use up the ticket.\n\n' +
+        '**Errors:** 400 wrong or unset MPIN, 401 ticket invalid, expired or used, ' +
+        '403 suspended or origin not allowed, 404 unknown mobile, 429 rate limit or account locked.',
       body: mpinVerifyBody,
       response: { 200: responses.session, ...errorResponses },
     },
@@ -102,14 +109,17 @@ async function authRoutes(fastify, { controller }) {
   });
 
   fastify.post('/refresh', {
+    onRequest: [requireTrustedOrigin],
     schema: {
       tags: ['Auth'],
       summary: 'Rotate the refresh token and get a new access token',
       description:
-        'Send `refreshToken` in the body or as a `refreshToken` cookie. Each refresh token works ' +
-        'once; replaying an old one revokes every session of that user.\n\n' +
-        '**Errors:** 400 no token sent, 401 invalid, expired or already used, 403 suspended.',
-      body: refreshTokenBody,
+        'Takes no body: the refresh token is read from the `vistora_refresh` cookie and replaced ' +
+        'by a new one. Each refresh token works once; replaying an old one revokes every session of ' +
+        'that user.\n\n' +
+        '**Errors:** 400 no cookie, 401 invalid, expired or already used, ' +
+        '403 suspended or origin not allowed.',
+      security: cookieSession,
       response: { 200: responses.refresh, ...errorResponses },
     },
     handler: controller.refreshToken,
@@ -144,13 +154,15 @@ async function authRoutes(fastify, { controller }) {
   });
 
   fastify.post('/logout', {
+    onRequest: [requireTrustedOrigin],
     schema: {
       tags: ['Auth'],
-      summary: 'Revoke one refresh token',
+      summary: 'End this session',
       description:
-        'Send `refreshToken` in the body or as a `refreshToken` cookie. Without one, nothing is ' +
-        'revoked. An issued access token stays valid until it expires (15 minutes).',
-      body: refreshTokenBody,
+        'Revokes the refresh token in the `vistora_refresh` cookie and clears the cookie. Without ' +
+        'one, nothing is revoked. An issued access token stays valid until it expires (15 minutes).' +
+        '\n\n**Errors:** 403 origin not allowed.',
+      security: cookieSession,
       response: { 200: responses.loggedOut, ...errorResponses },
     },
     handler: controller.logout,
@@ -162,7 +174,7 @@ async function authRoutes(fastify, { controller }) {
       tags: ['Auth'],
       summary: 'Revoke every refresh token of the current user',
       description:
-        'Logs out every device once its access token expires.\n\n' +
+        'Logs out every device once its access token expires, and clears this session cookie.\n\n' +
         '**Errors:** 401 missing or expired access token, 403 suspended.',
       security: secured,
       response: { 200: responses.loggedOut, ...errorResponses },

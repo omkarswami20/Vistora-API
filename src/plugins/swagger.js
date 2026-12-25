@@ -34,6 +34,12 @@ async function swaggerPlugin(fastify) {
             bearerFormat: 'JWT',
             description: '15-minute access token returned by the login endpoints',
           },
+          refreshCookie: {
+            type: 'apiKey',
+            in: 'cookie',
+            name: 'vistora_refresh',
+            description: 'HttpOnly cookie set by the login endpoints; the browser sends it itself',
+          },
         },
       },
     },

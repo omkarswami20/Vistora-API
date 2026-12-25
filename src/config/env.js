@@ -35,6 +35,11 @@ const envSchema = z.object({
   // Public base URL shown in the docs (e.g. https://api.example.com). Defaults to localhost.
   PUBLIC_URL: z.string().url().optional(),
 
+  // SameSite of the refresh-token cookie. "strict" works when the app and the API share a site
+  // (one domain, sibling subdomains, or a host that proxies /api). "none" is only for an app on an
+  // unrelated domain, and browsers that block third-party cookies will still drop it.
+  COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('strict'),
+
   // Brute-force protection: after this many wrong OTP / MPIN attempts the account is locked.
   AUTH_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(1).default(5),
   AUTH_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
@@ -82,6 +87,11 @@ function loadConfig(env = process.env, { loadDotenv = true } = {}) {
     fixedOtpEnabled: config.ALLOW_FIXED_OTP ?? !isProduction,
     docsEnabled: config.DOCS_ENABLED ?? !isProduction,
     corsOrigins,
+    // Secure = HTTPS only. Always in production; SameSite=None is refused by browsers without it.
+    sessionCookie: {
+      sameSite: config.COOKIE_SAMESITE,
+      secure: isProduction || config.COOKIE_SAMESITE === 'none',
+    },
     warnings: collectWarnings(env, config, { isProduction, corsOrigins }),
   };
 }
@@ -111,6 +121,12 @@ function collectWarnings(env, config, { isProduction, corsOrigins }) {
     }
     if (config.ALLOW_FIXED_OTP) {
       warnings.push('ALLOW_FIXED_OTP=true in production: anyone can log in with the fixed OTPs.');
+    }
+    if (config.COOKIE_SAMESITE === 'none') {
+      warnings.push(
+        'COOKIE_SAMESITE=none: the session cookie is sent on cross-site requests, and browsers ' +
+          'that block third-party cookies will not keep users signed in. Prefer proxying /api.',
+      );
     }
     if (config.DOCS_ENABLED) {
       warnings.push('DOCS_ENABLED=true in production: the API map at /docs is public.');

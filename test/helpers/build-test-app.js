@@ -22,7 +22,15 @@ async function buildTestApp(envOverrides = {}) {
   return { app, pg, config };
 }
 
-// Runs the real login flow (OTP request -> OTP verify -> MPIN verify) and returns the tokens.
+// The refresh token is only ever sent as a cookie, so tests read it from Set-Cookie.
+const refreshCookie = (res) => res.cookies.find((c) => c.name === 'vistora_refresh');
+
+// Calls a cookie-authenticated route the way a browser does.
+const withCookie = (app, url, refreshToken, headers = {}) =>
+  app.inject({ method: 'POST', url, headers, cookies: { vistora_refresh: refreshToken } });
+
+// Runs the real login flow (OTP request -> OTP verify -> MPIN verify) and returns the session:
+// the response body plus the refresh token taken from the cookie.
 async function login(app, mobile, otp) {
   await app.inject({ method: 'POST', url: '/api/auth/otp/request', payload: { mobile } });
   const verified = await app.inject({
@@ -36,7 +44,7 @@ async function login(app, mobile, otp) {
     url: '/api/auth/mpin/verify',
     payload: { mobile, otpTicket, mpin: '1234' },
   });
-  return session.json();
+  return { ...session.json(), refreshToken: refreshCookie(session)?.value };
 }
 
 // Admins log in with the OTP alone, so their token comes straight from /otp/verify.
@@ -51,4 +59,4 @@ async function adminToken(app) {
   return verified.json().accessToken;
 }
 
-module.exports = { buildTestApp, login, adminToken };
+module.exports = { buildTestApp, login, adminToken, refreshCookie, withCookie };
