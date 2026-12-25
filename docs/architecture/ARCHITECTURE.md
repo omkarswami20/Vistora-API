@@ -1,9 +1,8 @@
 # Vistora API: Architecture Reference
 
 > The current code is **Fastify 5 + PostgreSQL, plain JavaScript**. The older documents in this
-> folder (`SYSTEM_FLOW_AND_ARCHITECTURE.md`, `ANSWER.md`, ...) were written for the Express version:
+> folder (`SYSTEM_FLOW_AND_ARCHITECTURE.md`, ...) were written for the Express version:
 > the *product* and *auth flow* explanations are still correct, the *code* parts are not.
-> Interview preparation: [`FASTIFY_INTERVIEW_GUIDE.md`](../interview/FASTIFY_INTERVIEW_GUIDE.md).
 
 ## 1. The big picture
 
@@ -66,7 +65,7 @@ src/
   db/                 migrate.js + migrations/NNN_*.sql . seed.js  (npm run migrate / seed)
 
 test/                 node:test suite, runs with NO database (fake pg)  ->  npm test
-docs/                 this file, the interview guide, product docs
+docs/                 this file, module pages, deploy steps, product docs
 ```
 
 ## 3. The layers and their rules

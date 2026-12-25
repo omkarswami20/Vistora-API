@@ -12,8 +12,7 @@
 > **The backend has since been migrated from Express to Fastify 5.** The product flows, auth
 > concepts and SQL explanations below are still valid. The Express-specific code (middleware,
 > `express.Router`, `express-rate-limit`, the controller `try/catch` + `next()` pattern) is not.
-> Current code layout and design: [`docs/architecture/ARCHITECTURE.md`](ARCHITECTURE.md). Fastify and
-> Postgres interview Q&A: [`docs/interview/FASTIFY_INTERVIEW_GUIDE.md`](../interview/FASTIFY_INTERVIEW_GUIDE.md).
+> Current code layout and design: [`docs/architecture/ARCHITECTURE.md`](ARCHITECTURE.md).
 > Redis, bookings and payments described here are planned features, not implemented in the repo.
 
 ---
