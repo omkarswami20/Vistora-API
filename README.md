@@ -94,6 +94,8 @@ Risky-but-valid settings print a warning at startup.
 
 ## Deploying
 
+Step-by-step for a free demo (Neon, Render, Vercel): [`docs/deploy.md`](docs/deploy.md). In general:
+
 1. `NODE_ENV=production`, `DB_SSL=true`, `TRUST_PROXY=true` (if behind a proxy), `CLIENT_URL=https://your-frontend`, a long random `JWT_SECRET`.
 2. `npm run migrate` (as a release step, before starting the new version).
 3. Do **not** run `npm run seed`.
