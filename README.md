@@ -107,6 +107,8 @@ How the layers connect (dependency injection):
 
 | Doc | What it is |
 |---|---|
+| [`docs/modules/`](docs/modules/README.md) | One page per module: endpoints, data, rules, known gaps |
+| [`docs/interview/`](docs/interview/README.md) | Interview notes, module by module |
 | [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) | Folder map, layers, request lifecycle, auth design, DB notes, how to add a feature, known gaps |
 | [`docs/architecture/DECISIONS.md`](docs/architecture/DECISIONS.md) | Why things are built this way, accepted trade-offs, roadmap |
 | [`docs/interview/FASTIFY_INTERVIEW_GUIDE.md`](docs/interview/FASTIFY_INTERVIEW_GUIDE.md) | 45 interview Q&A tied to this code, a 2-minute pitch, whiteboard drills, study plan |
