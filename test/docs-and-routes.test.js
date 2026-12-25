@@ -72,7 +72,7 @@ describe('public routes and validation', () => {
   it('property list is public and paginated', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/properties?limit=5' });
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.json(), { count: 0, properties: [] });
+    assert.deepEqual(res.json(), { count: 0, total: 0, properties: [] });
   });
 
   it('rejects limit above 100', async () => {

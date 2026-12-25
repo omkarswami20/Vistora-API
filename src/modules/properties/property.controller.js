@@ -5,6 +5,27 @@ function createPropertyController(propertyService, descriptionService) {
       return descriptionService.generate(request.body);
     },
 
+    // POST /api/properties/photos - raw image bytes in, a URL out
+    async uploadPhoto(request, reply) {
+      const mime = request.headers['content-type'];
+      return reply
+        .code(201)
+        .send(await propertyService.uploadPhoto(request.user.id, mime, request.body));
+    },
+
+    // GET /api/properties/photos/:id
+    async getPhoto(request, reply) {
+      const photo = await propertyService.getPhoto(request.params.id);
+      return (
+        reply
+          .header('content-type', photo.mime)
+          .header('cache-control', 'public, max-age=31536000, immutable')
+          // The frontend runs on another origin and must be allowed to display the image.
+          .header('cross-origin-resource-policy', 'cross-origin')
+          .send(photo.bytes)
+      );
+    },
+
     // GET /api/properties/amenities - the choices for the listing form
     async getAmenities() {
       return { amenities: await propertyService.getAmenities() };
@@ -47,8 +68,8 @@ function createPropertyController(propertyService, descriptionService) {
 
     // GET /api/properties - public browsing of active properties (paginated)
     async getAllProperties(request) {
-      const properties = await propertyService.getAllActiveProperties(request.query);
-      return { count: properties.length, properties };
+      const { total, properties } = await propertyService.searchProperties(request.query);
+      return { count: properties.length, total, properties };
     },
   };
 }

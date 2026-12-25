@@ -1,7 +1,16 @@
 const { z } = require('zod');
-const { isoDate } = require('../../validators/common.validation');
+const { isoDate, calendarDate } = require('../../validators/common.validation');
 
 // ---------- requests ----------
+// Either an external http(s) link or a photo uploaded to this API.
+const imageUrl = z.union(
+  [
+    z.url({ protocol: /^https?$/ }).max(500),
+    z.string().regex(/^\/api\/properties\/photos\/[0-9a-f-]{36}$/),
+  ],
+  { error: 'Each image must be an uploaded photo or a valid http(s) URL' },
+);
+
 // The editable fields of a listing. Defaults are added only for creation: a partial update must not
 // turn a missing `images` into an empty list and wipe the photos.
 const listingFields = {
@@ -9,7 +18,7 @@ const listingFields = {
     .string({ error: 'Title is required' })
     .trim()
     .min(3, 'Title must be at least 3 characters')
-    .max(150, 'Title cannot exceed 150 characters')
+    .max(100, 'Title cannot exceed 100 characters')
     .meta({ examples: ['Lake view cottage'] }),
 
   description: z.string().trim().max(2000, 'Description cannot exceed 2000 characters'),
@@ -23,23 +32,21 @@ const listingFields = {
 
   price_per_night: z
     .number({ error: 'Price per night is required' })
-    .positive('Price per night must be greater than 0')
+    .min(100, 'Price per night must be at least 100')
+    .max(1000000, 'Price per night cannot exceed 10,00,000')
     .meta({ examples: [2500] }),
 
   max_guests: z
     .number({ error: 'Max guests is required' })
-    .int('Max guests must be an integer')
+    .int('Max guests must be a whole number')
     .min(1, 'Property must accommodate at least 1 guest')
+    .max(50, 'A listing can take at most 50 guests')
     .meta({ examples: [4] }),
 
   images: z
-    .array(
-      z
-        .url({ protocol: /^https?$/, error: 'Each image must be a valid http(s) URL' })
-        .max(500, 'Image URLs cannot exceed 500 characters'),
-    )
+    .array(imageUrl)
     .max(20, 'A listing can have at most 20 images')
-    .meta({ description: 'Image URLs (files are not uploaded)' }),
+    .meta({ description: 'Uploaded photo paths or http(s) URLs' }),
 
   amenity_ids: z
     .array(z.number().int('Amenity ID must be an integer').positive())
@@ -57,12 +64,14 @@ const createPropertyBody = z
   .strict();
 
 // PATCH: send only what changes. `images` and `amenity_ids` replace the whole list.
+// `is_active: false` takes a listing off the site without deleting it.
 const updatePropertyBody = z
-  .object(
-    Object.fromEntries(
+  .object({
+    ...Object.fromEntries(
       Object.entries(listingFields).map(([name, schema]) => [name, schema.optional()]),
     ),
-  )
+    is_active: z.boolean().optional(),
+  })
   .strict()
   .refine((body) => Object.keys(body).length > 0, 'Send at least one field to update');
 
@@ -84,8 +93,23 @@ const propertyIdParams = z.object({
     .positive('Invalid property ID. It must be a positive integer'),
 });
 
-// Public listing is paginated: ?limit=20&offset=0 (limit is capped at 100).
+const photoIdParams = z.object({ id: z.uuid('Invalid photo id') });
+
+// Public search. Every filter is optional.
 const listQuery = z.object({
+  q: z.string().trim().max(100).optional().meta({ description: 'Matches title or location' }),
+  min_price: z.coerce.number().min(0).optional(),
+  max_price: z.coerce.number().min(0).optional(),
+  guests: z.coerce.number().int().min(1).max(50).optional(),
+  amenities: z
+    .string()
+    .regex(/^\d+(,\d+)*$/, 'Use comma separated amenity ids')
+    .max(200)
+    .optional()
+    .meta({ description: 'Comma separated ids; a listing must have all of them' }),
+  check_in: z.iso.date().optional(),
+  check_out: z.iso.date().optional(),
+  sort: z.enum(['newest', 'price_asc', 'price_desc']).default('newest'),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -104,6 +128,7 @@ const propertyRow = z.object({
   price_per_night: z.string(),
   max_guests: z.number().int(),
   is_active: z.boolean(),
+  admin_hidden: z.boolean().optional(),
   created_at: isoDate,
 });
 
@@ -118,6 +143,7 @@ const propertyDetails = propertyRow.extend({
 // needs no login, and the serializer would then publish them to everyone.
 const publicPropertyDetails = propertyDetails.extend({
   host_name: z.string(),
+  booked: z.array(z.object({ check_in: calendarDate, check_out: calendarDate })).optional(),
 });
 
 const listItem = z.object({
@@ -133,12 +159,17 @@ const listItem = z.object({
 const responses = {
   generated: z.object({ description: z.string() }),
   amenities: z.object({ amenities: z.array(amenity) }),
+  uploaded: z.object({ url: z.string() }),
   created: z.object({ message: z.string(), property: propertyDetails }),
   updated: z.object({ message: z.string(), property: propertyDetails }),
   deleted: z.object({ message: z.string() }),
   details: z.object({ property: publicPropertyDetails }),
   mine: z.object({ count: z.number().int(), properties: z.array(propertyWithImages) }),
-  list: z.object({ count: z.number().int(), properties: z.array(listItem) }),
+  list: z.object({
+    count: z.number().int(),
+    total: z.number().int(),
+    properties: z.array(listItem),
+  }),
 };
 
 module.exports = {
@@ -146,6 +177,7 @@ module.exports = {
   createPropertyBody,
   updatePropertyBody,
   propertyIdParams,
+  photoIdParams,
   listQuery,
   responses,
 };

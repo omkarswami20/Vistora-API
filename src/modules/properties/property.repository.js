@@ -1,5 +1,53 @@
 // Columns a host may change. Column names never come from the request.
-const UPDATABLE = ['title', 'description', 'location', 'price_per_night', 'max_guests'];
+const UPDATABLE = [
+  'title',
+  'description',
+  'location',
+  'price_per_night',
+  'max_guests',
+  'is_active',
+];
+
+// What the public may see: live, not deleted, not hidden by an admin, host in good standing.
+const PUBLIC = `p.is_active = TRUE AND p.deleted_at IS NULL AND p.admin_hidden = FALSE
+  AND u.is_suspended = FALSE`;
+
+const IMAGES = `(SELECT COALESCE(JSON_AGG(JSONB_BUILD_OBJECT('id', pi.id, 'url', pi.url)
+  ORDER BY pi.id), '[]') FROM property_images pi WHERE pi.property_id = p.id) AS images`;
+
+const ORDER = {
+  newest: 'p.created_at DESC, p.id DESC',
+  price_asc: 'p.price_per_night ASC, p.id DESC',
+  price_desc: 'p.price_per_night DESC, p.id DESC',
+};
+
+// Builds the WHERE clause of the public search. Values only ever travel as parameters.
+function searchConditions({ q, min_price, max_price, guests, amenityIds }) {
+  const where = [PUBLIC];
+  const params = [];
+  const add = (value, condition) => {
+    params.push(value);
+    where.push(condition(`$${params.length}`));
+  };
+
+  if (q) {
+    // Escape LIKE wildcards so "100%" searches for those characters.
+    const pattern = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+    add(pattern, (n) => `(p.title ILIKE ${n} OR p.location ILIKE ${n})`);
+  }
+  if (min_price !== undefined) add(min_price, (n) => `p.price_per_night >= ${n}`);
+  if (max_price !== undefined) add(max_price, (n) => `p.price_per_night <= ${n}`);
+  if (guests) add(guests, (n) => `p.max_guests >= ${n}`);
+  if (amenityIds.length > 0) {
+    add(
+      amenityIds,
+      (n) => `(SELECT COUNT(*) FROM property_amenities pa
+      WHERE pa.property_id = p.id AND pa.amenity_id = ANY(${n}::int[])) = CARDINALITY(${n}::int[])`,
+    );
+  }
+
+  return { where, params, add };
+}
 
 async function insertImages(client, propertyId, images) {
   if (images.length === 0) return [];
@@ -89,7 +137,7 @@ function createPropertyRepository(pg) {
 
         // FOR UPDATE: two edits of the same listing run one after the other.
         const owned = await client.query(
-          'SELECT * FROM properties WHERE id = $1 AND host_id = $2 FOR UPDATE',
+          'SELECT * FROM properties WHERE id = $1 AND host_id = $2 AND deleted_at IS NULL FOR UPDATE',
           [propertyId, hostId],
         );
         let property = owned.rows[0];
@@ -134,84 +182,93 @@ function createPropertyRepository(pg) {
       }
     },
 
-    // Images, amenities and availability go with it (ON DELETE CASCADE). The host_id condition
-    // is the ownership check, in the same statement, so there is no gap between check and delete.
+    // Soft delete: the row stays for booking history but disappears everywhere else. The host_id
+    // condition is the ownership check, in the same statement, so there is no gap.
     async deleteProperty(propertyId, hostId) {
       const { rows } = await pg.query(
-        'DELETE FROM properties WHERE id = $1 AND host_id = $2 RETURNING id',
+        `UPDATE properties SET deleted_at = NOW(), is_active = FALSE
+         WHERE id = $1 AND host_id = $2 AND deleted_at IS NULL
+         RETURNING id`,
         [propertyId, hostId],
       );
       return rows.length > 0;
     },
 
-    // One ACTIVE property with its host's name, images and amenities in a single query (JSON_AGG).
-    // The host's email and mobile are deliberately NOT selected: this endpoint is public, so
-    // contact details must not be readable by anyone (scraping). Contact goes through bookings.
-    // Deactivated listings are not publicly readable by id either (404).
-    // DISTINCT is required: joining images AND amenities multiplies the rows before aggregation.
+    async hasSameListing(hostId, title, location, exceptId = 0) {
+      const { rows } = await pg.query(
+        `SELECT 1 FROM properties
+         WHERE host_id = $1 AND LOWER(title) = LOWER($2) AND LOWER(location) = LOWER($3)
+           AND deleted_at IS NULL AND id <> $4`,
+        [hostId, title, location, exceptId],
+      );
+      return rows.length > 0;
+    },
+
+    async savePhoto(id, ownerId, mime, bytes) {
+      await pg.query('INSERT INTO photos (id, owner_id, mime, bytes) VALUES ($1, $2, $3, $4)', [
+        id,
+        ownerId,
+        mime,
+        bytes,
+      ]);
+    },
+
+    async findPhoto(id) {
+      const { rows } = await pg.query('SELECT mime, bytes FROM photos WHERE id = $1', [id]);
+      return rows[0] ?? null;
+    },
+
+    // One publicly visible property with the host's name, images and amenities.
+    // The host's email and mobile are deliberately NOT selected: this endpoint is public.
     async findPropertyById(propertyId) {
       const { rows } = await pg.query(
-        `SELECT
-           p.*,
-           u.name AS host_name,
-           COALESCE(
-             JSON_AGG(DISTINCT JSONB_BUILD_OBJECT('id', pi.id, 'url', pi.url))
-             FILTER (WHERE pi.id IS NOT NULL), '[]'
-           ) AS images,
-           COALESCE(
-             JSON_AGG(DISTINCT JSONB_BUILD_OBJECT('id', a.id, 'name', a.name))
-             FILTER (WHERE a.id IS NOT NULL), '[]'
-           ) AS amenities
+        `SELECT p.*, u.name AS host_name, ${IMAGES},
+           (SELECT COALESCE(JSON_AGG(JSONB_BUILD_OBJECT('id', a.id, 'name', a.name)
+              ORDER BY a.name), '[]')
+            FROM property_amenities pa JOIN amenities a ON a.id = pa.amenity_id
+            WHERE pa.property_id = p.id) AS amenities
          FROM properties p
          JOIN users u ON p.host_id = u.id
-         LEFT JOIN property_images pi ON p.id = pi.property_id
-         LEFT JOIN property_amenities pa ON p.id = pa.property_id
-         LEFT JOIN amenities a ON pa.amenity_id = a.id
-         WHERE p.id = $1 AND p.is_active = TRUE
-         GROUP BY p.id, u.id`,
+         WHERE p.id = $1 AND ${PUBLIC}`,
         [propertyId],
       );
       return rows[0] ?? null;
     },
 
-    // A host's own listings. Only one join (images), so no row multiplication and no DISTINCT;
-    // ORDER BY inside the aggregate keeps the image order stable.
+    // A host's own listings, including paused and hidden ones.
     async findPropertiesByHostId(hostId) {
       const { rows } = await pg.query(
-        `SELECT
-           p.*,
-           COALESCE(
-             JSON_AGG(JSONB_BUILD_OBJECT('id', pi.id, 'url', pi.url) ORDER BY pi.id)
-             FILTER (WHERE pi.id IS NOT NULL), '[]'
-           ) AS images
+        `SELECT p.*, ${IMAGES}
          FROM properties p
-         LEFT JOIN property_images pi ON p.id = pi.property_id
-         WHERE p.host_id = $1
-         GROUP BY p.id
-         ORDER BY p.created_at DESC`,
+         WHERE p.host_id = $1 AND p.deleted_at IS NULL
+         ORDER BY p.created_at DESC, p.id DESC`,
         [hostId],
       );
       return rows;
     },
 
-    // Public browsing. limit / offset are validated (and capped) by the route's Zod schema.
-    async findAllActiveProperties({ limit, offset }) {
-      const { rows } = await pg.query(
-        `SELECT
-           p.id, p.title, p.location, p.price_per_night, p.max_guests, p.created_at,
-           COALESCE(
-             JSON_AGG(JSONB_BUILD_OBJECT('id', pi.id, 'url', pi.url) ORDER BY pi.id)
-             FILTER (WHERE pi.id IS NOT NULL), '[]'
-           ) AS images
-         FROM properties p
-         LEFT JOIN property_images pi ON p.id = pi.property_id
-         WHERE p.is_active = TRUE
-         GROUP BY p.id
-         ORDER BY p.created_at DESC
-         LIMIT $1 OFFSET $2`,
-        [limit, offset],
+    // Public search. All inputs are validated by the route's Zod schema.
+    async searchProperties(filters) {
+      const { where, params, add } = searchConditions(filters);
+      const conditions = where.join(' AND ');
+      const count = await pg.query(
+        `SELECT COUNT(*)::int AS total FROM properties p JOIN users u ON u.id = p.host_id
+         WHERE ${conditions}`,
+        [...params],
       );
-      return rows;
+
+      add(filters.limit, () => 'TRUE');
+      add(filters.offset, () => 'TRUE');
+      where.splice(-2);
+      const { rows } = await pg.query(
+        `SELECT p.id, p.title, p.location, p.price_per_night, p.max_guests, p.created_at, ${IMAGES}
+         FROM properties p JOIN users u ON u.id = p.host_id
+         WHERE ${conditions}
+         ORDER BY ${ORDER[filters.sort]}
+         LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+      return { total: count.rows[0].total, properties: rows };
     },
   };
 }

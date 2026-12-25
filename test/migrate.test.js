@@ -5,6 +5,12 @@ const os = require('os');
 const path = require('path');
 const { runMigrations, MIGRATIONS_DIR } = require('../src/db/migrate');
 
+const ALL = fs
+  .readdirSync(MIGRATIONS_DIR)
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .map((f) => f.replace(/\.sql$/, ''));
+
 // A pool that remembers which migration ids are "in the database" and what ran.
 function createRecordingPool({ alreadyApplied = [], failOn = null } = {}) {
   const applied = new Set(alreadyApplied);
@@ -52,20 +58,20 @@ describe('migrations', () => {
     const { pool, applied } = createRecordingPool();
     const result = await runMigrations(pool, { log: () => {} });
 
-    assert.deepEqual(result, ['001_users', '002_properties', '003_auth_hardening']);
+    assert.deepEqual(result, ALL);
     assert.deepEqual([...applied], result);
   });
 
   it('skips migrations that are already recorded', async () => {
-    const { pool } = createRecordingPool({ alreadyApplied: ['001_users', '002_properties'] });
+    const { pool } = createRecordingPool({ alreadyApplied: ALL.slice(0, -1) });
     const result = await runMigrations(pool, { log: () => {} });
 
-    assert.deepEqual(result, ['003_auth_hardening']);
+    assert.deepEqual(result, ALL.slice(-1));
   });
 
   it('is a no-op when the database is up to date', async () => {
     const { pool } = createRecordingPool({
-      alreadyApplied: ['001_users', '002_properties', '003_auth_hardening'],
+      alreadyApplied: ALL,
     });
     assert.deepEqual(await runMigrations(pool, { log: () => {} }), []);
   });
@@ -91,7 +97,7 @@ describe('migrations', () => {
 
   it('uses a transaction-scoped lock so it works behind PgBouncer', async () => {
     const { pool, statements } = createRecordingPool({
-      alreadyApplied: ['001_users', '002_properties', '003_auth_hardening'],
+      alreadyApplied: ALL,
     });
     await runMigrations(pool, { log: () => {} });
 

@@ -3,6 +3,7 @@ const {
   updatePropertyBody,
   generateDescriptionBody,
   propertyIdParams,
+  photoIdParams,
   listQuery,
   responses,
 } = require('./property.schemas');
@@ -20,10 +21,10 @@ async function propertyRoutes(fastify, { controller }) {
   fastify.get('/', {
     schema: {
       tags: ['Properties'],
-      summary: 'Browse active properties (public, paginated)',
+      summary: 'Search properties (public, paginated)',
       description:
-        'Newest first. `count` is the number of items in this page, not the total.\n\n' +
-        '**Errors:** 400 `limit` outside 1-100 or negative `offset`.',
+        'Text, price, guest and amenity filters. `count` is this page, `total` is all matches.\n\n' +
+        '**Errors:** 400 invalid filter, `limit` outside 1-100 or negative `offset`.',
       querystring: listQuery,
       response: { 200: responses.list, ...errorResponses },
     },
@@ -38,6 +39,40 @@ async function propertyRoutes(fastify, { controller }) {
       response: { 200: responses.amenities, ...errorResponses },
     },
     handler: controller.getAmenities,
+  });
+
+  // ---- photos ----
+  // Raw image bytes as the request body. These parsers exist only inside this module.
+  fastify.addContentTypeParser(
+    ['image/jpeg', 'image/png', 'image/webp'],
+    { parseAs: 'buffer', bodyLimit: 3 * 1024 * 1024 },
+    (request, body, done) => done(null, body),
+  );
+
+  fastify.post('/photos', {
+    onRequest: hostOnly(),
+    config: { rateLimit: { max: 40, timeWindow: '1 minute' } },
+    schema: {
+      tags: ['Properties'],
+      summary: 'Upload a listing photo (HOST only)',
+      description:
+        'Body: the image itself, with `Content-Type` image/jpeg, image/png or image/webp, 3 MB ' +
+        'at most. Put the returned `url` in `images`.\n\n**Errors:** 400 not an image, 401, ' +
+        '403 not a HOST, 413 too large.',
+      security: secured,
+      response: { 201: responses.uploaded, ...errorResponses },
+    },
+    handler: controller.uploadPhoto,
+  });
+
+  fastify.get('/photos/:id', {
+    schema: {
+      tags: ['Properties'],
+      summary: 'Get an uploaded photo (public)',
+      description: 'Returns the image bytes.',
+      params: photoIdParams,
+    },
+    handler: controller.getPhoto,
   });
 
   // ---- host only ----
@@ -127,7 +162,7 @@ async function propertyRoutes(fastify, { controller }) {
       tags: ['Properties'],
       summary: 'Delete your own listing (HOST only)',
       description:
-        'Permanent. Images and amenity links are removed with it.\n\n' +
+        'Removes the listing from the site. Its history is kept.\n\n' +
         '**Errors:** 400 invalid id, 401, 403 not a HOST, 404 missing or not yours.',
       security: secured,
       params: propertyIdParams,

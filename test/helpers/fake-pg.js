@@ -176,8 +176,18 @@ async function createFakePg() {
 
     // Edit / delete. Images and amenities are exercised against real Postgres only.
     if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(q)) return rows([]);
-    if (/^SELECT \* FROM properties WHERE id = \$1 AND host_id = \$2 FOR UPDATE/.test(q))
+    if (
+      /^SELECT \* FROM properties WHERE id = \$1 AND host_id = \$2 AND deleted_at IS NULL FOR UPDATE/.test(
+        q,
+      )
+    )
       return rows(state.properties.filter((x) => x.id === p1 && x.host_id === p2));
+    if (/^UPDATE properties SET deleted_at = NOW\(\)/.test(q)) {
+      const index = state.properties.findIndex((x) => x.id === p1 && x.host_id === p2);
+      if (index === -1) return rows([]);
+      state.properties.splice(index, 1);
+      return rows([{ id: p1 }]);
+    }
     if (/^UPDATE properties SET/.test(q)) {
       const property = state.properties.find((x) => x.id === p1);
       for (const [, column, n] of q.matchAll(/(\w+) = \$(\d+)/g)) {
@@ -188,20 +198,12 @@ async function createFakePg() {
     }
     if (/FROM property_images WHERE property_id = \$1|FROM amenities a JOIN/.test(q))
       return rows([]);
-    if (/^DELETE FROM properties WHERE id = \$1 AND host_id = \$2/.test(q)) {
-      const index = state.properties.findIndex((x) => x.id === p1 && x.host_id === p2);
-      if (index === -1) return rows([]);
-      state.properties.splice(index, 1);
-      return rows([{ id: p1 }]);
-    }
+    if (/^SELECT 1 FROM properties WHERE host_id/.test(q)) return rows([]);
 
     // One property by id. The fake only does what the SQL says: it applies the is_active filter
     // and returns the host's contact columns ONLY if the query asks for them, so these tests
     // fail if someone re-adds host_email / host_mobile or drops the is_active condition.
-    if (
-      /FROM properties p JOIN users u ON p.host_id = u.id/.test(q) &&
-      /WHERE p.id = \$1/.test(q)
-    ) {
+    if (/^SELECT p\.\*, u\.name AS host_name/.test(q) && /WHERE p.id = \$1/.test(q)) {
       const property = state.properties.find((x) => x.id === p1);
       if (!property || (/p.is_active = TRUE/.test(q) && !property.is_active)) return rows([]);
       const host = state.users.find((u) => u.id === property.host_id);
@@ -217,14 +219,9 @@ async function createFakePg() {
       ]);
     }
 
-    // Public property listing (no properties in the fake database)
-    if (
-      /FROM properties p LEFT JOIN property_images pi ON p.id = pi.property_id WHERE p.is_active/.test(
-        q,
-      )
-    ) {
-      return rows([]);
-    }
+    // Public search (no results in the fake database; real filtering is tested on Postgres)
+    if (/^SELECT COUNT\(\*\)::int AS total FROM properties/.test(q)) return rows([{ total: 0 }]);
+    if (/^SELECT p.id, p.title, .* LIMIT/.test(q)) return rows([]);
 
     throw new Error(`fake-pg: unhandled SQL -> ${q}`);
   }

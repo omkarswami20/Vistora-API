@@ -24,6 +24,9 @@ const mpinSchema = z
 // wire. The .meta() only tells Swagger to document the field as a date-time string.
 const isoDate = z.date().meta({ type: 'string', format: 'date-time' });
 
+// A DATE column, always selected as text so no time zone can shift the day.
+const calendarDate = z.string().meta({ format: 'date' });
+
 // The public shape of a user. The response serializer drops every other column
 // (mpin_hash can never leak, even if a query returns it by mistake).
 const userSchema = z.object({
@@ -53,6 +56,7 @@ module.exports = {
   otpSchema,
   mpinSchema,
   isoDate,
+  calendarDate,
   userSchema,
   errorResponses,
 };

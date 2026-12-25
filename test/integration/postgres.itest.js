@@ -194,7 +194,7 @@ describe('against a real Postgres', () => {
       payload: {
         title: 'Half listing',
         location: 'Pune',
-        price_per_night: 100,
+        price_per_night: 500,
         max_guests: 1,
         amenity_ids: [999999],
       },
@@ -236,7 +236,59 @@ describe('against a real Postgres', () => {
     const deleted = await request('DELETE', `/api/properties/${id}`, { token });
     assert.equal(deleted.statusCode, 200, deleted.body);
     const { rows } = await pool.query('SELECT 1 FROM property_images WHERE property_id = $1', [id]);
-    assert.equal(rows.length, 0, 'images are removed with the listing');
+    assert.equal(rows.length, 1, 'soft delete keeps the history');
+    assert.equal((await request('GET', `/api/properties/${id}`)).statusCode, 404);
+  });
+
+  it('searches by text, price and amenities', async () => {
+    const token = host.session.accessToken;
+    const [wifi] = (await request('GET', '/api/properties/amenities')).json().amenities;
+    for (const [title, price, ids] of [
+      ['Cheap hut', 500, []],
+      ['Grand 100% villa', 9000, [wifi.id]],
+    ]) {
+      const created = await request('POST', '/api/properties', {
+        token,
+        payload: {
+          title,
+          location: 'Goa',
+          price_per_night: price,
+          max_guests: 2,
+          amenity_ids: ids,
+        },
+      });
+      assert.equal(created.statusCode, 201, created.body);
+    }
+    const titles = async (query) => {
+      const response = await request('GET', `/api/properties?${query}`);
+      assert.equal(response.statusCode, 200, response.body);
+      return response.json().properties.map((p) => p.title);
+    };
+
+    assert.deepEqual(await titles('q=goa&sort=price_asc'), ['Cheap hut', 'Grand 100% villa']);
+    assert.deepEqual(await titles('q=100%25'), ['Grand 100% villa']);
+    assert.deepEqual(await titles('q=goa&max_price=1000'), ['Cheap hut']);
+    assert.deepEqual(await titles(`q=goa&amenities=${wifi.id}`), ['Grand 100% villa']);
+  });
+
+  it('stores an uploaded photo and refuses a fake one', async () => {
+    const upload = (payload) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/properties/photos',
+        headers: {
+          authorization: `Bearer ${host.session.accessToken}`,
+          'content-type': 'image/png',
+        },
+        payload,
+      });
+    assert.equal((await upload(Buffer.from('<script>'))).statusCode, 400);
+
+    const png = Buffer.from('89504e470d0a1a0a00000000', 'hex');
+    const saved = await upload(png);
+    assert.equal(saved.statusCode, 201, saved.body);
+    const fetched = await request('GET', saved.json().url);
+    assert.deepEqual(fetched.rawPayload, png);
   });
 
   it('suspends a user and blocks them straight away', async () => {
