@@ -3,6 +3,7 @@ const createAuthService = require('./auth.service');
 const createAuthController = require('./auth.controller');
 const authRoutes = require('./auth.routes');
 const createOtpProvider = require('./otp');
+const { FIXED_OTP } = require('./otp/fixed.provider');
 const { createSessionCookie } = require('./session-cookie');
 const { createOriginGuard } = require('./origin-guard');
 
@@ -41,7 +42,10 @@ async function authModule(fastify) {
   });
 
   await fastify.register(authRoutes, {
-    controller: createAuthController(authService, sessionCookie),
+    controller: createAuthController(authService, sessionCookie, {
+      // The code is public knowledge only when the operator declared this a demo.
+      demoOtp: fastify.config.demoMode ? FIXED_OTP : null,
+    }),
     requireTrustedOrigin: createOriginGuard(fastify.config.corsOrigins),
   });
 }

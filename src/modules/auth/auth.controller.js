@@ -1,7 +1,7 @@
 // Controller = the thin HTTP adapter: read from the request, call the service, shape the reply.
 // No business logic here. Handlers are async and just `throw`; the global error handler
 // (plugins/error-handler.js) formats errors, so there is no try/catch and no next().
-function createAuthController(authService, sessionCookie) {
+function createAuthController(authService, sessionCookie, { demoOtp }) {
   // The refresh token leaves the server only as an HttpOnly cookie, never in a response body.
   const startSession = (reply, { refreshToken, ...body }) => {
     if (refreshToken) sessionCookie.set(reply, refreshToken);
@@ -9,6 +9,10 @@ function createAuthController(authService, sessionCookie) {
   };
 
   return {
+    async loginOptions() {
+      return demoOtp ? { demoMode: true, demoOtp } : { demoMode: false };
+    },
+
     async register(request, reply) {
       const user = await authService.registerUser(request.body);
       return reply.code(201).send({ message: 'User registered successfully', user });

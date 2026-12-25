@@ -30,4 +30,4 @@ function createUnconfiguredOtpProvider() {
   return { name: 'unconfigured', send: unavailable, verify: unavailable };
 }
 
-module.exports = { createFixedOtpProvider, createUnconfiguredOtpProvider };
+module.exports = { FIXED_OTP, createFixedOtpProvider, createUnconfiguredOtpProvider };

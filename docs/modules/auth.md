@@ -15,6 +15,7 @@ session -> refresh (rotates) -> logout / logout-all
 
 | Endpoint | Needs | Limit |
 |---|---|---|
+| `GET /login-options` | nothing | |
 | `POST /register` | nothing | |
 | `POST /otp/request`, `/otp/verify` | nothing | 5/min per IP |
 | `POST /mpin/set` | otpTicket | |

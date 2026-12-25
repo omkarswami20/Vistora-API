@@ -35,6 +35,7 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 | Method and path | Access | Purpose |
 |---|---|---|
 | `GET /health`, `/health/database` | public | Liveness and database check |
+| `GET /api/auth/login-options` | public | Whether the login screen shows the demo notice |
 | `POST /api/auth/register` | public | Create a user account (books and property owners) |
 | `POST /api/auth/otp/request`, `/otp/verify` | public, rate limited | Login step 1. ADMIN gets tokens here; others get a 2-minute single-use `otpTicket` |
 | `POST /api/auth/mpin/set`, `/mpin/verify` | public (needs ticket) | Login step 2: set or enter the 4-digit MPIN; returns an access token, sets the refresh cookie |
@@ -85,6 +86,7 @@ Required: `DB_HOST DB_NAME DB_USER DB_PASSWORD JWT_SECRET`.
 | `COOKIE_SAMESITE` | strict | Refresh cookie. `none` only if the frontend is on an unrelated domain |
 | `TRUST_PROXY` | false | `true` behind a load balancer, so rate limiting sees real client IPs |
 | `ALLOW_FIXED_OTP` | on outside production | Fixed OTPs. In production OTP login is **disabled** unless `true` |
+| `DEMO_MODE` | false | Login screen shows a demo notice with the fixed OTP (needs fixed OTPs on) |
 | `DOCS_ENABLED` | on outside production | Swagger UI at `/docs` |
 | `AUTH_MAX_FAILED_ATTEMPTS`, `AUTH_LOCK_MINUTES` | 5, 15 | Account lockout policy |
 

@@ -27,6 +27,18 @@ const cookieSession = [{ refreshCookie: [] }];
 // Routes = the map of URL -> schema (validation, docs, response shape) -> hooks -> handler.
 // The Zod schemas run in Fastify's own validation step; nothing validates inside the handlers.
 async function authRoutes(fastify, { controller, requireTrustedOrigin }) {
+  fastify.get('/login-options', {
+    schema: {
+      tags: ['Auth'],
+      summary: 'What the login screen should show',
+      description:
+        '`demoMode` is true only when `DEMO_MODE=true` and fixed OTPs are on; then `demoOtp` is ' +
+        'the code to type. Otherwise no code is revealed.',
+      response: { 200: responses.loginOptions, ...errorResponses },
+    },
+    handler: controller.loginOptions,
+  });
+
   fastify.post('/register', {
     schema: {
       tags: ['Auth'],

@@ -39,6 +39,7 @@ const mpinUnlockBody = z.object({ mpin: mpinSchema }).strict();
 // No refresh token here on purpose: it is sent only as an HttpOnly cookie.
 
 const responses = {
+  loginOptions: z.object({ demoMode: z.boolean(), demoOtp: z.string().optional() }),
   me: z.object({ user: userSchema }),
   register: z.object({ message: z.string(), user: userSchema }),
   otpRequest: z.object({ message: z.string(), otpSent: z.boolean(), role: z.string() }),
