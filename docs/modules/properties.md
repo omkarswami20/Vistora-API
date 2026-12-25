@@ -7,15 +7,15 @@ and `llm.client.js` for AI drafts.
 |---|---|
 | `GET /` with `q`, `min_price`, `max_price`, `guests`, `amenities`, `check_in`, `check_out`, `sort` | public |
 | `GET /:id`, `/amenities`, `/photos/:id` | public |
-| `POST /`, `PATCH /:id`, `DELETE /:id` | member (owner) |
-| `GET /my-properties` | member |
-| `POST /photos` (raw image, 3 MB) | member |
-| `POST /generate-description` | member, 5/min |
+| `POST /`, `PATCH /:id`, `DELETE /:id` | user (owner) |
+| `GET /my-properties` | user |
+| `POST /photos` (raw image, 3 MB) | user |
+| `POST /generate-description` | user, 5/min |
 
 ## Rules
-- Public means: active, not deleted, not hidden by an admin, host not suspended.
+- Public means: active, not deleted, not hidden by an admin, property owner not suspended.
 - Delete is a soft delete, refused while confirmed stays are upcoming.
-- Price 100 to 10,00,000; 1 to 50 guests; 20 photos; no two listings with the same title and place.
+- Price 100 to 10,00,000; 1 to 50 tourists; 20 photos; no two listings with the same title and place.
 - A word list refuses sexual-service adverts. It is easy to evade, so admins can also hide listings.
 - Photos are stored in Postgres after checking their file signature.
 

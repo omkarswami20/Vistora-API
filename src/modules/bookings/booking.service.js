@@ -38,7 +38,7 @@ function createBookingService({ bookingRepository }) {
       if (!property) throw new AppError('Property not found', 404);
       if (property.host_id === guestId) throw new AppError('You cannot book your own place', 400);
       if (guests > property.max_guests) {
-        throw new AppError(`This place takes at most ${property.max_guests} guests`, 400);
+        throw new AppError(`This place takes at most ${property.max_guests} people`, 400);
       }
 
       const clash = await bookingRepository.findClash(propertyId, guestId, check_in, check_out);

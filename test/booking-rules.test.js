@@ -20,7 +20,7 @@ describe('bookings: rules', () => {
     const booking = { status: 'PENDING', check_in: '2026-07-01' };
     assert.equal(nextStatus(booking, 'confirm', 'HOST', now), 'CONFIRMED');
     assert.equal(nextStatus(booking, 'cancel', 'GUEST', now), 'CANCELLED');
-    assert.throws(() => nextStatus(booking, 'confirm', 'GUEST', now), /Only the host/);
+    assert.throws(() => nextStatus(booking, 'confirm', 'GUEST', now), /Only the property owner/);
     assert.throws(
       () => nextStatus({ ...booking, status: 'REJECTED' }, 'confirm', 'HOST', now),
       /cannot be changed/,

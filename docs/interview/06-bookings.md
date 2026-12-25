@@ -4,9 +4,9 @@
 the same property may have overlapping date ranges. Checking first and inserting afterwards races;
 the constraint cannot. The service turns error `23P01` into 409.
 
-**Why is `[check_in, check_out)` half open?** One guest can check in the day another checks out.
+**Why is `[check_in, check_out)` half open?** One tourist can check in the day another checks out.
 
-**Why may pending requests overlap?** The host chooses. Only confirming takes the dates.
+**Why may pending requests overlap?** The property owner chooses. Only confirming takes the dates.
 
 **Two people change one booking at once?** `UPDATE ... WHERE status = $old`; the second updates no
 row and gets 409.
@@ -23,12 +23,12 @@ would let people swap numbers and skip the booking.
 **Why polling and not WebSockets?** One small request every few seconds is simple and enough for this
 size. With many open chats I would move to Socket.IO with a Redis adapter.
 
-**How do you stop someone reading another guest's chat?** Every trip route first loads the booking and
-checks the caller is its guest or host. Anyone else gets the same 404 as a missing booking.
+**How do you stop someone reading another tourist's chat?** Every trip route first loads the booking and
+checks the caller is its tourist or property owner. Anyone else gets the same 404 as a missing booking.
 
 ## Payment
 
-**Is this real payment?** No, and say so. It records that the guest paid, with a test reference.
+**Is this real payment?** No, and say so. It records that the tourist paid, with a test reference.
 
 **What changes for Razorpay or Stripe?** Create an order on the server, let the gateway's own page take
 the card, and mark it paid only from a webhook whose signature is verified. Make the webhook safe to

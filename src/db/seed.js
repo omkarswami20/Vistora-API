@@ -40,9 +40,9 @@ async function seed() {
       await pool.query(
         `INSERT INTO users (name, email, mobile, role, is_verified, mpin_hash)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        ['Demo Host', 'host@vistora.com', '9000000001', 'MEMBER', true, defaultMpinHash],
+        ['Demo Owner', 'host@vistora.com', '9000000001', 'MEMBER', true, defaultMpinHash],
       );
-      console.log('✅ Demo host seeded: mobile 9000000001 | OTP 123456 | MPIN 1234');
+      console.log('✅ Demo property owner seeded: mobile 9000000001 | OTP 123456 | MPIN 1234');
     }
 
     // Also reset MPIN for 9876543211 (Test Host) to 1234
@@ -57,9 +57,9 @@ async function seed() {
       await pool.query(
         `INSERT INTO users (name, email, mobile, role, is_verified, mpin_hash)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        ['Demo Guest', 'guest@vistora.com', '9000000002', 'MEMBER', true, defaultMpinHash],
+        ['Demo Tourist', 'guest@vistora.com', '9000000002', 'MEMBER', true, defaultMpinHash],
       );
-      console.log('✅ Demo Guest seeded: mobile 9000000002 | OTP 123456 | MPIN 1234');
+      console.log('✅ Demo tourist seeded: mobile 9000000002 | OTP 123456 | MPIN 1234');
     }
 
     // Also reset MPIN for 9811002201 (Sameer Guest) & 9876543210 (Test Guest) to 1234
@@ -70,8 +70,8 @@ async function seed() {
 
     console.log('\n🎉 All demo accounts synced with MPIN 1234!');
     console.log('--------------------------------------------------');
-    console.log('Guest:  9811002201 or 9000000002 | OTP 123456 | MPIN 1234');
-    console.log('Host:   9876543211 or 9000000001 | OTP 123456 | MPIN 1234');
+    console.log('Tourist: 9811002201 or 9000000002 | OTP 123456 | MPIN 1234');
+    console.log('Owner:   9876543211 or 9000000001 | OTP 123456 | MPIN 1234');
     console.log('Admin:  9000000000               | OTP 123456  | (No MPIN)');
     console.log('--------------------------------------------------\n');
 

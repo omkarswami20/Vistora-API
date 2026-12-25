@@ -1,7 +1,7 @@
 # Interview notes: properties
 
-**30-second pitch:** Hosts list properties with images and amenities in one transaction; the public
-browses active ones. An optional AI step drafts the description for the host to review.
+**30-second pitch:** Property owners list properties with images and amenities in one transaction; the public
+browses active ones. An optional AI step drafts the description for the property owner to review.
 
 ## Likely questions
 
@@ -17,7 +17,7 @@ aggregated with `DISTINCT`.
 
 **How do you stop SQL injection?** Every value is a `$n` parameter.
 
-**How do you stop a host editing someone else's listing?** `host_id` from the token is part of the
+**How do you stop a property owner editing someone else's listing?** `host_id` from the token is part of the
 `WHERE` clause. Others get 404, not 403, so they cannot learn which ids exist.
 
 **Why `PATCH` and not `PUT`?** The client sends only what changes. The trap: a schema default would
@@ -31,7 +31,7 @@ history kept, so it becomes a soft delete then.
 **Limit and offset: any problem?** Deep offsets get slower and rows can shift between pages. Keyset
 pagination on `(created_at, id)` would fix both.
 
-**How do you handle prompt injection?** Instructions and host data go in separate messages, the reply
+**How do you handle prompt injection?** Instructions and property owner data go in separate messages, the reply
 must match a schema, and a person reviews it. This lowers the risk; it does not remove it.
 
 **What if the AI provider is slow or down?** A timeout returns 504, errors return 502 or 503, and

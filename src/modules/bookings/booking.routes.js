@@ -21,7 +21,7 @@ async function bookingRoutes(fastify, { controller }) {
       summary: 'Ask to book a stay',
       description:
         'Creates a PENDING request. The total is computed by the server.\n\n' +
-        '**Errors:** 400 bad dates or too many guests, 401, 403, 404 not bookable, 409 dates taken ' +
+        '**Errors:** 400 bad dates or too many people, 401, 403, 404 not bookable, 409 dates taken ' +
         'or already requested.',
       security: secured,
       body: createBookingBody,
@@ -34,7 +34,7 @@ async function bookingRoutes(fastify, { controller }) {
     onRequest: only('MEMBER'),
     schema: {
       tags: ['Bookings'],
-      summary: 'My trips (as=guest) or stays at my listings (as=host)',
+      summary: 'Tourist trips (as=guest) or bookings of my properties (as=host)',
       description: 'Phone numbers are filled in only for CONFIRMED stays.\n\n**Errors:** 401, 403.',
       security: secured,
       querystring: listQuery,
@@ -49,7 +49,7 @@ async function bookingRoutes(fastify, { controller }) {
       tags: ['Bookings'],
       summary: 'Confirm, reject or cancel a booking',
       description:
-        'Hosts confirm or reject PENDING requests; either side can cancel before check-in.\n\n' +
+        'Property owners confirm or reject PENDING requests; either side can cancel before check-in.\n\n' +
         '**Errors:** 401, 403, 404 not yours, 409 wrong status or dates taken.',
       security: secured,
       params: bookingIdParams,

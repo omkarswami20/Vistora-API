@@ -4,9 +4,9 @@
 
 | Endpoint (under `/api/bookings`) | Access |
 |---|---|
-| `POST /` | member (not for your own place) |
-| `GET /` | member: `?as=guest` own trips, `?as=host` stays at own listings |
-| `PATCH /:id` `{ action }` | the guest or host of that booking |
+| `POST /` | user (not for your own place) |
+| `GET /` | user: `?as=guest` own trips, `?as=host` stays at own listings |
+| `PATCH /:id` `{ action }` | the tourist or property owner of that booking |
 
 ```
 PENDING -> CONFIRMED (host) -> CANCELLED (either side, before check-in)
@@ -25,9 +25,9 @@ No payment, no expiry of unanswered requests, no notifications.
 
 | Endpoint | Who | What |
 |---|---|---|
-| `GET /:id` | guest or host of that booking | Booking plus arrival guide (guide only when CONFIRMED) |
+| `GET /:id` | tourist or property owner of that booking | Booking plus arrival guide (guide only when CONFIRMED) |
 | `GET`, `PUT /guides/:propertyId` | listing owner | Address, check-in and check-out times, Wi-Fi, house rules |
-| `GET`, `POST /:id/messages` | guest or host of that booking | Chat; sending needs a CONFIRMED stay |
+| `GET`, `POST /:id/messages` | tourist or property owner of that booking | Chat; sending needs a CONFIRMED stay |
 
 The browser polls the chat every few seconds. No WebSocket: less to run, and a few seconds of delay is
 fine here.
@@ -42,7 +42,7 @@ A real gateway would add an order step and a signed webhook.
 
 | Endpoint | Who | Rule |
 |---|---|---|
-| `POST /:id/review` | guest | CONFIRMED stay, on or after check-out day, once |
-| `POST /:id/review/reply` | host | once |
+| `POST /:id/review` | tourist | CONFIRMED stay, on or after check-out day, once |
+| `POST /:id/review/reply` | property owner | once |
 
 Listings carry `rating` and `review_count`; the detail page also gets the reviews with first names only.

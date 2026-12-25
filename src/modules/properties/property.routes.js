@@ -23,7 +23,7 @@ async function propertyRoutes(fastify, { controller }) {
       tags: ['Properties'],
       summary: 'Search properties (public, paginated)',
       description:
-        'Text, price, guest and amenity filters. `count` is this page, `total` is all matches.\n\n' +
+        'Text, price, people and amenity filters. `count` is this page, `total` is all matches.\n\n' +
         '**Errors:** 400 invalid filter, `limit` outside 1-100 or negative `offset`.',
       querystring: listQuery,
       response: { 200: responses.list, ...errorResponses },
@@ -54,11 +54,11 @@ async function propertyRoutes(fastify, { controller }) {
     config: { rateLimit: { max: 40, timeWindow: '1 minute' } },
     schema: {
       tags: ['Properties'],
-      summary: 'Upload a listing photo (members only)',
+      summary: 'Upload a listing photo (logged-in users)',
       description:
         'Body: the image itself, with `Content-Type` image/jpeg, image/png or image/webp, 3 MB ' +
         'at most. Put the returned `url` in `images`.\n\n**Errors:** 400 not an image, 401, ' +
-        '403 not a member, 413 too large.',
+        '403 admin account, 413 too large.',
       security: secured,
       response: { 201: responses.uploaded, ...errorResponses },
     },
@@ -92,10 +92,10 @@ async function propertyRoutes(fastify, { controller }) {
     },
     schema: {
       tags: ['Properties'],
-      summary: 'Draft a listing description with AI (members only, 5/min)',
+      summary: 'Draft a listing description with AI (logged-in users, 5/min)',
       description:
-        'Returns a draft for the host to review. Nothing is saved.\n\n' +
-        '**Errors:** 400 invalid body, 401, 403 not a member, 429 more than 5 a minute, 502 AI error or ' +
+        'Returns a draft for the property owner to review. Nothing is saved.\n\n' +
+        '**Errors:** 400 invalid body, 401, 403 admin account, 429 more than 5 a minute, 502 AI error or ' +
         'unusable reply, 503 AI not configured or busy, 504 AI timeout.',
       security: secured,
       body: generateDescriptionBody,
@@ -108,10 +108,10 @@ async function propertyRoutes(fastify, { controller }) {
     onRequest: memberOnly(),
     schema: {
       tags: ['Properties'],
-      summary: 'List a new property (members only)',
+      summary: 'List a new property (logged-in users)',
       description:
-        'Saves the property, images and amenities in one transaction. The host comes from the token.\n\n' +
-        '**Errors:** 400 invalid body, 401, 403 not a member. An unknown amenity id returns 400.',
+        'Saves the property, images and amenities in one transaction. The owner comes from the token.\n\n' +
+        '**Errors:** 400 invalid body, 401, 403 admin account. An unknown amenity id returns 400.',
       security: secured,
       body: createPropertyBody,
       response: { 201: responses.created, ...errorResponses },
@@ -123,8 +123,8 @@ async function propertyRoutes(fastify, { controller }) {
     onRequest: memberOnly(),
     schema: {
       tags: ['Properties'],
-      summary: "View the logged-in host's own listings (members only)",
-      description: 'Includes inactive listings.\n\n**Errors:** 401, 403 not a member.',
+      summary: "View the logged-in owner's own listings (logged-in users)",
+      description: 'Includes inactive listings.\n\n**Errors:** 401, 403 admin account.',
       security: secured,
       response: { 200: responses.mine, ...errorResponses },
     },
@@ -143,10 +143,10 @@ async function propertyRoutes(fastify, { controller }) {
     onRequest: memberOnly(),
     schema: {
       tags: ['Properties'],
-      summary: 'Edit your own listing (members only)',
+      summary: 'Edit your own listing (logged-in users)',
       description:
         'Send only the fields to change. `images` and `amenity_ids` replace the whole list.\n\n' +
-        '**Errors:** 400 invalid or empty body or unknown amenity, 401, 403 not a member, ' +
+        '**Errors:** 400 invalid or empty body or unknown amenity, 401, 403 admin account, ' +
         '404 missing or not yours.',
       security: secured,
       params: propertyIdParams,
@@ -160,10 +160,10 @@ async function propertyRoutes(fastify, { controller }) {
     onRequest: memberOnly(),
     schema: {
       tags: ['Properties'],
-      summary: 'Delete your own listing (members only)',
+      summary: 'Delete your own listing (logged-in users)',
       description:
         'Removes the listing from the site. Its history is kept.\n\n' +
-        '**Errors:** 400 invalid id, 401, 403 not a member, 404 missing or not yours.',
+        '**Errors:** 400 invalid id, 401, 403 admin account, 404 missing or not yours.',
       security: secured,
       params: propertyIdParams,
       response: { 200: responses.deleted, ...errorResponses },
@@ -176,7 +176,7 @@ async function propertyRoutes(fastify, { controller }) {
       tags: ['Properties'],
       summary: 'Property details with images & amenities (public)',
       description:
-        'Shows the host name only, never contact details.\n\n' +
+        'Shows the owner name only, never contact details.\n\n' +
         '**Errors:** 400 invalid id, 404 missing or inactive.',
       params: propertyIdParams,
       response: { 200: responses.details, ...errorResponses },

@@ -30,7 +30,7 @@ function createTripService({ tripRepository, bookingService }) {
     // Pretend payment: the amount comes from the booking, never from the client.
     async pay(userId, bookingId) {
       const booking = await bookingService.getForParty(userId, bookingId);
-      if (booking.side !== 'GUEST') throw new AppError('Only the guest can pay', 403);
+      if (booking.side !== 'GUEST') throw new AppError('Only the tourist can pay', 403);
       if (booking.status !== 'CONFIRMED') {
         throw new AppError('You can pay once the stay is confirmed', 409);
       }
@@ -42,7 +42,7 @@ function createTripService({ tripRepository, bookingService }) {
 
     async addReview(userId, bookingId, { rating, comment }) {
       const booking = await bookingService.getForParty(userId, bookingId);
-      if (booking.side !== 'GUEST') throw new AppError('Only the guest can review a stay', 403);
+      if (booking.side !== 'GUEST') throw new AppError('Only the tourist can review a stay', 403);
       if (booking.status !== 'CONFIRMED' || booking.check_out > today()) {
         throw new AppError('You can review a confirmed stay after check-out', 409);
       }
@@ -54,7 +54,7 @@ function createTripService({ tripRepository, bookingService }) {
 
     async replyToReview(userId, bookingId, reply) {
       const booking = await bookingService.getForParty(userId, bookingId);
-      if (booking.side !== 'HOST') throw new AppError('Only the host can reply', 403);
+      if (booking.side !== 'HOST') throw new AppError('Only the property owner can reply', 403);
       assertAllowedContent(reply);
       const review = await tripRepository.addReply(bookingId, reply);
       if (!review) throw new AppError('There is no review waiting for a reply', 409);

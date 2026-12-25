@@ -35,25 +35,25 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 | Method and path | Access | Purpose |
 |---|---|---|
 | `GET /health`, `/health/database` | public | Liveness and database check |
-| `POST /api/auth/register` | public | Create a member account (books and hosts) |
+| `POST /api/auth/register` | public | Create a user account (books and property owners) |
 | `POST /api/auth/otp/request`, `/otp/verify` | public, rate limited | Login step 1. ADMIN gets tokens here; others get a 2-minute single-use `otpTicket` |
 | `POST /api/auth/mpin/set`, `/mpin/verify` | public (needs ticket) | Login step 2: set or enter the 4-digit MPIN, returns access and refresh tokens |
 | `POST /api/auth/refresh` | refresh token | Rotate the refresh token (each works once) |
 | `POST /api/auth/mpin/unlock` | logged in | Unlock the app screen with the MPIN |
 | `POST /api/auth/logout`, `/logout-all` | token / logged in | Revoke one or all sessions |
 | `GET /api/properties` | public | Browse active properties (paginated) |
-| `GET /api/properties/:id` | public | Property details (host name only, no contact data) |
-| `POST /api/properties` | member | List a property with images and amenities |
-| `GET /api/properties/my-properties` | member | The host's own listings |
-| `PATCH`, `DELETE /api/properties/:id` | member (owner) | Edit or delete a listing |
+| `GET /api/properties/:id` | public | Property details (property owner name only, no contact data) |
+| `POST /api/properties` | user | List a property with images and amenities |
+| `GET /api/properties/my-properties` | user | The property owner's own listings |
+| `PATCH`, `DELETE /api/properties/:id` | user (owner) | Edit or delete a listing |
 | `GET /api/auth/me` | logged in | The signed-in user |
-| `POST /api/properties/photos`, `GET /photos/:id` | member / public | Upload and serve listing photos |
-| `POST /api/properties/generate-description` | member | AI draft of a description |
-| `POST`, `GET /api/bookings` | member | Request a stay; list trips or requests |
-| `PATCH /api/bookings/:id` | member | Confirm, reject or cancel |
-| `GET /api/bookings/:id`, `/:id/messages` | member | Trip page: arrival guide, payment, review, chat |
-| `PUT /api/bookings/guides/:propertyId` | member (owner) | Write the arrival guide |
-| `POST /api/bookings/:id/pay`, `/review`, `/review/reply` | member | Pretend payment, review, host reply |
+| `POST /api/properties/photos`, `GET /photos/:id` | user / public | Upload and serve listing photos |
+| `POST /api/properties/generate-description` | user | AI draft of a description |
+| `POST`, `GET /api/bookings` | user | Request a stay; list trips or requests |
+| `PATCH /api/bookings/:id` | user | Confirm, reject or cancel |
+| `GET /api/bookings/:id`, `/:id/messages` | user | Trip page: arrival guide, payment, review, chat |
+| `PUT /api/bookings/guides/:propertyId` | user (owner) | Write the arrival guide |
+| `POST /api/bookings/:id/pay`, `/review`, `/review/reply` | user | Pretend payment, review, property owner reply |
 | `GET /api/admin/stats`, `/users`, `/properties`, `/audit` | ADMIN | Overview, lists and audit log |
 | `PATCH /api/admin/users/:id/suspend`, `POST /users/:id/reset-mpin` | ADMIN | Suspend or restore; clear an MPIN |
 | `PATCH /api/admin/properties/:id/visibility` | ADMIN | Hide or restore a listing |

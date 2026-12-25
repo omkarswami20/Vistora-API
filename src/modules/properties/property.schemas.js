@@ -37,10 +37,10 @@ const listingFields = {
     .meta({ examples: [2500] }),
 
   max_guests: z
-    .number({ error: 'Max guests is required' })
-    .int('Max guests must be a whole number')
-    .min(1, 'Property must accommodate at least 1 guest')
-    .max(50, 'A listing can take at most 50 guests')
+    .number({ error: 'Max people is required' })
+    .int('Max people must be a whole number')
+    .min(1, 'Property must accommodate at least 1 person')
+    .max(50, 'A listing can take at most 50 people')
     .meta({ examples: [4] }),
 
   images: z

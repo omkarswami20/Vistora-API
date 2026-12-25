@@ -12,3 +12,13 @@ fields are in Swagger UI (`/docs`), generated from the code, so they are not rep
 | Bookings | [bookings.md](bookings.md) | [06](../interview/06-bookings.md) |
 
 A new module is not done until it has both pages.
+
+## Words used
+
+One account can be both. In code and the database the older names remain.
+
+| On screen | In code |
+|---|---|
+| Property owner | `host` (`host_id`, `host_name`, `?as=host`) |
+| Tourist | `guest` (`guest_id`, `guest_name`, `?as=guest`) |
+| User | role `MEMBER` |

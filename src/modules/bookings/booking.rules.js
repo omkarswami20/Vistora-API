@@ -25,7 +25,7 @@ function countNights(checkIn, checkOut, now) {
 function nextStatus(booking, action, role, now) {
   const rule = TRANSITIONS[action];
   if (!rule.by.includes(role)) {
-    throw new AppError(`Only the host can ${action} a booking`, 403);
+    throw new AppError(`Only the property owner can ${action} a booking`, 403);
   }
   if (!rule.from.includes(booking.status)) {
     throw new AppError(`A ${booking.status.toLowerCase()} booking cannot be changed this way`, 409);

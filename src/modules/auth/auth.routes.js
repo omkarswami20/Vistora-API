@@ -30,7 +30,7 @@ async function authRoutes(fastify, { controller }) {
   fastify.post('/register', {
     schema: {
       tags: ['Auth'],
-      summary: 'Register a member account (books and hosts)',
+      summary: 'Register an account (books stays and lists properties)',
       description:
         'Creates an account. No OTP is sent and no tokens are returned: log in with `/otp/request` next.\n\n' +
         '**Errors:** 400 invalid body, 409 mobile or email already registered.',
@@ -59,9 +59,9 @@ async function authRoutes(fastify, { controller }) {
     config: authRateLimit,
     schema: {
       tags: ['Auth'],
-      summary: 'Verify OTP. ADMIN gets tokens; members get a 2-minute otpTicket',
+      summary: 'Verify OTP. ADMIN gets tokens; other users get a 2-minute otpTicket',
       description:
-        'ADMIN receives `user`, `accessToken` and `refreshToken`. Members receive `status` ' +
+        'ADMIN receives `user`, `accessToken` and `refreshToken`. Other users receive `status` ' +
         '(`SET_MPIN_REQUIRED` or `ENTER_MPIN`) and a single-use `otpTicket`.\n\n' +
         '**Errors:** 400 wrong OTP, 403 suspended, 404 unknown mobile, 429 rate limit or account locked, ' +
         '503 no OTP provider configured.',

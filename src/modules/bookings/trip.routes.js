@@ -17,7 +17,7 @@ async function tripRoutes(fastify, { controller }) {
   fastify.get('/:id', {
     onRequest: member(),
     schema: docs(
-      'One trip, for its guest or host',
+      'One trip, for its tourist or property owner',
       'The arrival guide is filled in only for CONFIRMED stays.\n\n**Errors:** 401, 403, 404.',
       { params: bookingIdParams, response: ok(responses.trip) },
     ),
@@ -29,7 +29,7 @@ async function tripRoutes(fastify, { controller }) {
     schema: docs(
       'Pay for a confirmed stay (pretend)',
       'No money moves and no card details are accepted. The amount is the booking total.\n\n' +
-        '**Errors:** 401, 403 not the guest, 404, 409 not confirmed or already paid.',
+        '**Errors:** 401, 403 not the tourist, 404, 409 not confirmed or already paid.',
       { params: bookingIdParams, response: ok(responses.payment, 201) },
     ),
     handler: controller.pay,
@@ -39,7 +39,7 @@ async function tripRoutes(fastify, { controller }) {
     onRequest: member(),
     schema: docs(
       'Review a stay after check-out',
-      '**Errors:** 400, 401, 403 not the guest, 404, 409 too early or already reviewed.',
+      '**Errors:** 400, 401, 403 not the tourist, 404, 409 too early or already reviewed.',
       { params: bookingIdParams, body: reviewBody, response: ok(responses.review, 201) },
     ),
     handler: controller.addReview,
@@ -49,7 +49,7 @@ async function tripRoutes(fastify, { controller }) {
     onRequest: member(),
     schema: docs(
       'Reply to a review',
-      'Once.\n\n**Errors:** 400, 401, 403 not the host, 404, 409 nothing to reply to.',
+      'Once.\n\n**Errors:** 400, 401, 403 not the property owner, 404, 409 nothing to reply to.',
       { params: bookingIdParams, body: replyBody, response: ok(responses.review) },
     ),
     handler: controller.replyToReview,
