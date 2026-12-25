@@ -40,7 +40,9 @@ migrations, `/docs` off in production, startup warnings for risky settings, ESLi
 (layering rules), CI workflow (`.github/workflows/ci.yml`), clean `npm audit`.
 
 Also done (stacked branches, not merged): search, photo upload, bookings, admin console and audit
-log, `GET /me`. Frontend redesign is on `feat/ui-redesign` in `vistora-frontend`.
+log, `GET /me`, one member account (books and hosts), trip page (arrival guide, chat, pretend
+payment) and reviews. Tip branch: `feat/reviews`. Frontend: `feat/trips-and-reviews` in
+`vistora-frontend`.
 
 Verified: migrations and repository SQL pass against a real Postgres 17 (`test/integration`).
 
