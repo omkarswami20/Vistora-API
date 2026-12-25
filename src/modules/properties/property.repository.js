@@ -15,6 +15,12 @@ const PUBLIC = `p.is_active = TRUE AND p.deleted_at IS NULL AND p.admin_hidden =
 const IMAGES = `(SELECT COALESCE(JSON_AGG(JSONB_BUILD_OBJECT('id', pi.id, 'url', pi.url)
   ORDER BY pi.id), '[]') FROM property_images pi WHERE pi.property_id = p.id) AS images`;
 
+// Reviews by suspended guests do not count.
+const REVIEWS = `FROM reviews r JOIN bookings rb ON rb.id = r.booking_id
+  JOIN users ru ON ru.id = rb.guest_id WHERE rb.property_id = p.id AND ru.is_suspended = FALSE`;
+const RATING = `(SELECT ROUND(AVG(r.rating), 1)::float ${REVIEWS}) AS rating,
+  (SELECT COUNT(*)::int ${REVIEWS}) AS review_count`;
+
 const ORDER = {
   newest: 'p.created_at DESC, p.id DESC',
   price_asc: 'p.price_per_night ASC, p.id DESC',
@@ -245,7 +251,11 @@ function createPropertyRepository(pg) {
     // The host's email and mobile are deliberately NOT selected: this endpoint is public.
     async findPropertyById(propertyId) {
       const { rows } = await pg.query(
-        `SELECT p.*, u.name AS host_name, ${IMAGES},
+        `SELECT p.*, u.name AS host_name, ${IMAGES}, ${RATING},
+           (SELECT COALESCE(JSON_AGG(JSONB_BUILD_OBJECT(
+              'name', SPLIT_PART(ru.name, ' ', 1), 'rating', r.rating, 'comment', r.comment,
+              'reply', r.reply, 'date', TO_CHAR(r.created_at, 'YYYY-MM-DD'))
+              ORDER BY r.created_at DESC), '[]') ${REVIEWS}) AS reviews,
            (SELECT COALESCE(JSON_AGG(JSONB_BUILD_OBJECT('id', a.id, 'name', a.name)
               ORDER BY a.name), '[]')
             FROM property_amenities pa JOIN amenities a ON a.id = pa.amenity_id
@@ -267,7 +277,7 @@ function createPropertyRepository(pg) {
     // A host's own listings, including paused and hidden ones.
     async findPropertiesByHostId(hostId) {
       const { rows } = await pg.query(
-        `SELECT p.*, ${IMAGES}
+        `SELECT p.*, ${IMAGES}, ${RATING}
          FROM properties p
          WHERE p.host_id = $1 AND p.deleted_at IS NULL
          ORDER BY p.created_at DESC, p.id DESC`,
@@ -290,7 +300,8 @@ function createPropertyRepository(pg) {
       add(filters.offset, () => 'TRUE');
       where.splice(-2);
       const { rows } = await pg.query(
-        `SELECT p.id, p.title, p.location, p.price_per_night, p.max_guests, p.created_at, ${IMAGES}
+        `SELECT p.id, p.title, p.location, p.price_per_night, p.max_guests, p.created_at, ${IMAGES},
+           ${RATING}
          FROM properties p JOIN users u ON u.id = p.host_id
          WHERE ${conditions}
          ORDER BY ${ORDER[filters.sort]}

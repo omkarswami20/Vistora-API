@@ -19,6 +19,18 @@ const guideBody = z
 
 const messageBody = z.object({ body: z.string().trim().min(1).max(1000) }).strict();
 
+const reviewBody = z
+  .object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().min(3).max(1000) })
+  .strict();
+const replyBody = z.object({ reply: z.string().trim().min(1).max(1000) }).strict();
+
+const review = z.object({
+  rating: z.number().int(),
+  comment: z.string(),
+  reply: z.string().nullable(),
+  created_at: isoDate,
+});
+
 const guide = z.object({
   address: z.string(),
   check_in_time: z.string(),
@@ -38,11 +50,17 @@ const message = z.object({
 const payment = z.object({ reference: z.string(), amount: z.string(), paid_at: isoDate });
 
 const responses = {
-  trip: z.object({ booking, guide: guide.nullable(), payment: payment.nullable() }),
+  trip: z.object({
+    booking,
+    guide: guide.nullable(),
+    payment: payment.nullable(),
+    review: review.nullable(),
+  }),
+  review: z.object({ review }),
   payment: z.object({ payment }),
   guide: z.object({ guide: guide.nullable() }),
   messages: z.object({ messages: z.array(message) }),
   message: z.object({ message }),
 };
 
-module.exports = { guideBody, messageBody, responses };
+module.exports = { guideBody, messageBody, reviewBody, replyBody, responses };

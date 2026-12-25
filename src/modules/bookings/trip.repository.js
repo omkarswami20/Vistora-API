@@ -44,6 +44,29 @@ function createTripRepository(pg) {
       );
     },
 
+    findReview(bookingId) {
+      return one('SELECT rating, comment, reply, created_at FROM reviews WHERE booking_id = $1', [
+        bookingId,
+      ]);
+    },
+
+    addReview(bookingId, rating, comment) {
+      return one(
+        `INSERT INTO reviews (booking_id, rating, comment) VALUES ($1, $2, $3)
+         ON CONFLICT (booking_id) DO NOTHING RETURNING rating, comment, reply, created_at`,
+        [bookingId, rating, comment],
+      );
+    },
+
+    // Only the first reply is stored.
+    addReply(bookingId, reply) {
+      return one(
+        `UPDATE reviews SET reply = $2 WHERE booking_id = $1 AND reply IS NULL
+         RETURNING rating, comment, reply, created_at`,
+        [bookingId, reply],
+      );
+    },
+
     // The newest 200, oldest first.
     async listMessages(bookingId) {
       const { rows } = await pg.query(

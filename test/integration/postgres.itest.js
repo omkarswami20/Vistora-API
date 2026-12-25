@@ -395,6 +395,36 @@ describe('against a real Postgres', () => {
     assert.equal((await pay(guest1.token)).statusCode, 409);
     assert.equal((await trip(guest1)).booking.paid, true);
 
+    // Reviews: not before check-out, once, and then visible on the public listing.
+    const review = { rating: 5, comment: 'Quiet and clean.' };
+    const write = (token) =>
+      request('POST', `/api/bookings/${winner.id}/review`, { token, payload: review });
+    assert.equal((await write(guest1.token)).statusCode, 409, 'the stay has not happened yet');
+    await pool.query(
+      `UPDATE bookings SET check_in = '2020-01-01', check_out = '2020-01-03' WHERE id = $1`,
+      [winner.id],
+    );
+    assert.equal((await write(hostToken)).statusCode, 403);
+    assert.equal((await write(guest1.token)).statusCode, 201);
+    assert.equal((await write(guest1.token)).statusCode, 409);
+    const answer = () =>
+      request('POST', `/api/bookings/${winner.id}/review/reply`, {
+        token: hostToken,
+        payload: { reply: 'Come again!' },
+      });
+    assert.equal((await answer()).statusCode, 200);
+    assert.equal((await answer()).statusCode, 409);
+    const rated = (await request('GET', `/api/properties/${first.propertyId}`)).json().property;
+    assert.equal(rated.rating, 5);
+    assert.equal(rated.review_count, 1);
+    assert.equal(rated.reviews[0].reply, 'Come again!');
+    // Put the dates back for the checks below.
+    await pool.query(`UPDATE bookings SET check_in = $2, check_out = $3 WHERE id = $1`, [
+      winner.id,
+      winner.check_in,
+      winner.check_out,
+    ]);
+
     // A third account cannot touch someone else's booking.
     const third = await ask('9100000013', '2099-02-01', '2099-02-02');
     const stranger = await request('PATCH', `/api/bookings/${winner.id}`, {

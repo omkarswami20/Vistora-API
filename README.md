@@ -51,6 +51,9 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 | `POST /api/properties/generate-description` | member | AI draft of a description |
 | `POST`, `GET /api/bookings` | member | Request a stay; list trips or requests |
 | `PATCH /api/bookings/:id` | member | Confirm, reject or cancel |
+| `GET /api/bookings/:id`, `/:id/messages` | member | Trip page: arrival guide, payment, review, chat |
+| `PUT /api/bookings/guides/:propertyId` | member (owner) | Write the arrival guide |
+| `POST /api/bookings/:id/pay`, `/review`, `/review/reply` | member | Pretend payment, review, host reply |
 | `GET /api/admin/stats`, `/users`, `/properties`, `/audit` | ADMIN | Overview, lists and audit log |
 | `PATCH /api/admin/users/:id/suspend`, `POST /users/:id/reset-mpin` | ADMIN | Suspend or restore; clear an MPIN |
 | `PATCH /api/admin/properties/:id/visibility` | ADMIN | Hide or restore a listing |

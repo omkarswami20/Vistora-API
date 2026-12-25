@@ -37,3 +37,12 @@ fine here.
 `POST /:id/pay` records a payment for a CONFIRMED stay. No money moves and no card data is collected.
 The amount is the booking total, and the primary key on `booking_id` allows only one payment.
 A real gateway would add an order step and a signed webhook.
+
+## Reviews
+
+| Endpoint | Who | Rule |
+|---|---|---|
+| `POST /:id/review` | guest | CONFIRMED stay, on or after check-out day, once |
+| `POST /:id/review/reply` | host | once |
+
+Listings carry `rating` and `review_count`; the detail page also gets the reviews with first names only.

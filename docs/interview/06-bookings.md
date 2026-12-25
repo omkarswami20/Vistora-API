@@ -36,3 +36,11 @@ receive twice.
 
 **Two clicks on Pay?** `booking_id` is the primary key and the insert uses `ON CONFLICT DO NOTHING`, so
 the second click gets 409.
+
+## Reviews
+
+**How do you stop fake reviews?** A review hangs off a booking, not a property: it needs a confirmed
+stay that has ended, and `booking_id` is the primary key, so one stay gives one review.
+
+**Why compute the average on read?** It is always correct and cheap at this size. With many reviews I
+would keep `rating_sum` and `review_count` on the property and update them in the same transaction.

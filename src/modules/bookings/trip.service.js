@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const AppError = require('../../utils/appError');
+const { today } = require('./booking.rules');
 const { assertAllowedContent } = require('../../utils/contentPolicy');
 
 const notFound = (what) => new AppError(`${what} not found`, 404);
@@ -19,7 +20,11 @@ function createTripService({ tripRepository, bookingService }) {
       // The exact address and Wi-Fi are for confirmed guests only.
       const guide =
         booking.status === 'CONFIRMED' ? await tripRepository.findGuide(booking.property_id) : null;
-      return { booking, guide, payment: await tripRepository.findPayment(bookingId) };
+      const [payment, review] = await Promise.all([
+        tripRepository.findPayment(bookingId),
+        tripRepository.findReview(bookingId),
+      ]);
+      return { booking, guide, payment, review };
     },
 
     // Pretend payment: the amount comes from the booking, never from the client.
@@ -33,6 +38,27 @@ function createTripService({ tripRepository, bookingService }) {
       const payment = await tripRepository.addPayment(bookingId, booking.total_price, reference);
       if (!payment) throw new AppError('This stay is already paid', 409);
       return payment;
+    },
+
+    async addReview(userId, bookingId, { rating, comment }) {
+      const booking = await bookingService.getForParty(userId, bookingId);
+      if (booking.side !== 'GUEST') throw new AppError('Only the guest can review a stay', 403);
+      if (booking.status !== 'CONFIRMED' || booking.check_out > today()) {
+        throw new AppError('You can review a confirmed stay after check-out', 409);
+      }
+      assertAllowedContent(comment);
+      const review = await tripRepository.addReview(bookingId, rating, comment);
+      if (!review) throw new AppError('You already reviewed this stay', 409);
+      return review;
+    },
+
+    async replyToReview(userId, bookingId, reply) {
+      const booking = await bookingService.getForParty(userId, bookingId);
+      if (booking.side !== 'HOST') throw new AppError('Only the host can reply', 403);
+      assertAllowedContent(reply);
+      const review = await tripRepository.addReply(bookingId, reply);
+      if (!review) throw new AppError('There is no review waiting for a reply', 409);
+      return review;
     },
 
     async getGuide(hostId, propertyId) {

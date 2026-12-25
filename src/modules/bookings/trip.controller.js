@@ -7,6 +7,14 @@ function createTripController(tripService) {
       const payment = await tripService.pay(request.user.id, request.params.id);
       return reply.code(201).send({ payment });
     },
+    async addReview(request, reply) {
+      const review = await tripService.addReview(request.user.id, request.params.id, request.body);
+      return reply.code(201).send({ review });
+    },
+    async replyToReview(request) {
+      const { id } = request.params;
+      return { review: await tripService.replyToReview(request.user.id, id, request.body.reply) };
+    },
     async getGuide(request) {
       return { guide: await tripService.getGuide(request.user.id, request.params.id) };
     },

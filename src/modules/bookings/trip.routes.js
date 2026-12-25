@@ -1,4 +1,4 @@
-const { guideBody, messageBody, responses } = require('./trip.schemas');
+const { guideBody, messageBody, reviewBody, replyBody, responses } = require('./trip.schemas');
 const { bookingIdParams } = require('./booking.schemas');
 const { errorResponses } = require('../../validators/common.validation');
 
@@ -33,6 +33,26 @@ async function tripRoutes(fastify, { controller }) {
       { params: bookingIdParams, response: ok(responses.payment, 201) },
     ),
     handler: controller.pay,
+  });
+
+  fastify.post('/:id/review', {
+    onRequest: member(),
+    schema: docs(
+      'Review a stay after check-out',
+      '**Errors:** 400, 401, 403 not the guest, 404, 409 too early or already reviewed.',
+      { params: bookingIdParams, body: reviewBody, response: ok(responses.review, 201) },
+    ),
+    handler: controller.addReview,
+  });
+
+  fastify.post('/:id/review/reply', {
+    onRequest: member(),
+    schema: docs(
+      'Reply to a review',
+      'Once.\n\n**Errors:** 400, 401, 403 not the host, 404, 409 nothing to reply to.',
+      { params: bookingIdParams, body: replyBody, response: ok(responses.review) },
+    ),
+    handler: controller.replyToReview,
   });
 
   // `:id` here is a property id.

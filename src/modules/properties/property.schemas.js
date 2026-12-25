@@ -132,7 +132,19 @@ const propertyRow = z.object({
   created_at: isoDate,
 });
 
-const propertyWithImages = propertyRow.extend({ images: z.array(image) });
+const rating = {
+  rating: z.number().nullable().optional(),
+  review_count: z.number().int().optional(),
+};
+const review = z.object({
+  name: z.string(),
+  rating: z.number().int(),
+  comment: z.string(),
+  reply: z.string().nullable(),
+  date: calendarDate,
+});
+
+const propertyWithImages = propertyRow.extend({ images: z.array(image), ...rating });
 
 const propertyDetails = propertyRow.extend({
   images: z.array(image),
@@ -143,6 +155,8 @@ const propertyDetails = propertyRow.extend({
 // needs no login, and the serializer would then publish them to everyone.
 const publicPropertyDetails = propertyDetails.extend({
   host_name: z.string(),
+  ...rating,
+  reviews: z.array(review).optional(),
   booked: z.array(z.object({ check_in: calendarDate, check_out: calendarDate })).optional(),
 });
 
@@ -154,6 +168,7 @@ const listItem = z.object({
   max_guests: z.number().int(),
   created_at: isoDate,
   images: z.array(image),
+  ...rating,
 });
 
 const responses = {
