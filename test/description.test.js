@@ -84,6 +84,26 @@ describe('properties: AI description', () => {
     assert.equal((await generate()).statusCode, 502);
   });
 
+  const invalidJson = () =>
+    Response.json({ error: { code: 'json_validate_failed' } }, { status: 400 });
+
+  it('retries once when the model fails to produce JSON', async () => {
+    await start();
+    fetchMock.mock.mockImplementationOnce(async () => invalidJson());
+    const res = await generate();
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(fetchMock.mock.callCount(), 2);
+  });
+
+  it('gives up after the second failure', async () => {
+    await start();
+    fetchMock.mock.mockImplementation(async () => invalidJson());
+
+    assert.equal((await generate()).statusCode, 502);
+    assert.equal(fetchMock.mock.callCount(), 2);
+  });
+
   it('answers 504 on a timeout', async () => {
     await start();
     fetchMock.mock.mockImplementation(async () => {
