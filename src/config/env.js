@@ -35,6 +35,11 @@ const envSchema = z.object({
   // Public base URL shown in the docs (e.g. https://api.example.com). Defaults to localhost.
   PUBLIC_URL: z.string().url().optional(),
 
+  // SameSite of the refresh-token cookie. "strict" works when the app and the API share a site
+  // (one domain, sibling subdomains, or a host that proxies /api). "none" is only for an app on an
+  // unrelated domain, and browsers that block third-party cookies will still drop it.
+  COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('strict'),
+
   // Brute-force protection: after this many wrong OTP / MPIN attempts the account is locked.
   AUTH_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(1).default(5),
   AUTH_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
@@ -42,6 +47,10 @@ const envSchema = z.object({
   // Fixed per-role OTPs (see modules/auth/otp). On by default outside production, OFF in
   // production unless you set ALLOW_FIXED_OTP=true on purpose (e.g. for a demo environment).
   ALLOW_FIXED_OTP: boolFromString.optional(),
+
+  // Shows a "demo mode" notice, with the fixed OTP, on the login screen. Off unless asked for,
+  // and it does nothing when fixed OTPs are disabled.
+  DEMO_MODE: boolFromString.default(false),
 
   // AI listing descriptions, through any OpenAI-compatible API. Off unless all three are set.
   LLM_API_KEY: optionalSetting(z.string()),
@@ -76,25 +85,36 @@ function loadConfig(env = process.env, { loadDotenv = true } = {}) {
     ...(isProduction ? [] : ['http://localhost:5173', 'http://localhost:3000']),
   ];
 
+  const fixedOtpEnabled = config.ALLOW_FIXED_OTP ?? !isProduction;
+
   return {
     ...config,
     isProduction,
-    fixedOtpEnabled: config.ALLOW_FIXED_OTP ?? !isProduction,
+    fixedOtpEnabled,
+    demoMode: config.DEMO_MODE && fixedOtpEnabled,
     docsEnabled: config.DOCS_ENABLED ?? !isProduction,
     corsOrigins,
-    warnings: collectWarnings(env, config, { isProduction, corsOrigins }),
+    // Secure = HTTPS only. Always in production; SameSite=None is refused by browsers without it.
+    sessionCookie: {
+      sameSite: config.COOKIE_SAMESITE,
+      secure: isProduction || config.COOKIE_SAMESITE === 'none',
+    },
+    warnings: collectWarnings(env, config, { isProduction, corsOrigins, fixedOtpEnabled }),
   };
 }
 
 // Settings that are valid but probably a mistake. They never stop the app (some are legitimate);
 // server.js prints them at startup so they are seen instead of discovered during an incident.
-function collectWarnings(env, config, { isProduction, corsOrigins }) {
+function collectWarnings(env, config, { isProduction, corsOrigins, fixedOtpEnabled }) {
   const warnings = [];
 
   if (!env.NODE_ENV) {
     warnings.push(
       'NODE_ENV is not set, assuming "development". Set NODE_ENV=production when deploying.',
     );
+  }
+  if (config.DEMO_MODE && !fixedOtpEnabled) {
+    warnings.push('DEMO_MODE=true has no effect: fixed OTPs are off (see ALLOW_FIXED_OTP).');
   }
   if (isProduction) {
     if (!config.DB_SSL) {
@@ -111,6 +131,12 @@ function collectWarnings(env, config, { isProduction, corsOrigins }) {
     }
     if (config.ALLOW_FIXED_OTP) {
       warnings.push('ALLOW_FIXED_OTP=true in production: anyone can log in with the fixed OTPs.');
+    }
+    if (config.COOKIE_SAMESITE === 'none') {
+      warnings.push(
+        'COOKIE_SAMESITE=none: the session cookie is sent on cross-site requests, and browsers ' +
+          'that block third-party cookies will not keep users signed in. Prefer proxying /api.',
+      );
     }
     if (config.DOCS_ENABLED) {
       warnings.push('DOCS_ENABLED=true in production: the API map at /docs is public.');

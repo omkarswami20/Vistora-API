@@ -35,10 +35,11 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 | Method and path | Access | Purpose |
 |---|---|---|
 | `GET /health`, `/health/database` | public | Liveness and database check |
+| `GET /api/auth/login-options` | public | Whether the login screen shows the demo notice |
 | `POST /api/auth/register` | public | Create a user account (books and property owners) |
 | `POST /api/auth/otp/request`, `/otp/verify` | public, rate limited | Login step 1. ADMIN gets tokens here; others get a 2-minute single-use `otpTicket` |
-| `POST /api/auth/mpin/set`, `/mpin/verify` | public (needs ticket) | Login step 2: set or enter the 4-digit MPIN, returns access and refresh tokens |
-| `POST /api/auth/refresh` | refresh token | Rotate the refresh token (each works once) |
+| `POST /api/auth/mpin/set`, `/mpin/verify` | public (needs ticket) | Login step 2: set or enter the 4-digit MPIN; returns an access token, sets the refresh cookie |
+| `POST /api/auth/refresh` | refresh cookie | Rotate the refresh token (each works once) |
 | `POST /api/auth/mpin/unlock` | logged in | Unlock the app screen with the MPIN |
 | `POST /api/auth/logout`, `/logout-all` | token / logged in | Revoke one or all sessions |
 | `GET /api/properties` | public | Browse active properties (paginated) |
@@ -62,6 +63,8 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 
 - Access tokens last 15 minutes, refresh tokens 7 days. Refresh tokens are stored hashed, rotate on
   every use, and a replayed one revokes all sessions of that user.
+- The refresh token exists only in an HttpOnly cookie; the routes that use it refuse requests from
+  other origins (CSRF).
 - Wrong OTP/MPIN attempts lock the account (default 5 failures, 15 minutes), on top of the per-IP rate limit.
 - OTP tickets are single use. MPINs are bcrypt-hashed. Suspension takes effect on the next request.
 - CORS is an allow-list (`CLIENT_URL`), Helmet headers are on, all SQL is parameterised, and 5xx
@@ -80,14 +83,18 @@ Required: `DB_HOST DB_NAME DB_USER DB_PASSWORD JWT_SECRET`.
 | `NODE_ENV` | development | **Set `production` when deploying.** Changes logging, CORS, OTP, docs defaults |
 | `CLIENT_URL` | | CORS allow-list, comma separated. Required for a deployed frontend |
 | `DB_SSL` | false | `true` for Neon / Aiven / most hosted Postgres |
+| `COOKIE_SAMESITE` | strict | Refresh cookie. `none` only if the frontend is on an unrelated domain |
 | `TRUST_PROXY` | false | `true` behind a load balancer, so rate limiting sees real client IPs |
 | `ALLOW_FIXED_OTP` | on outside production | Fixed OTPs. In production OTP login is **disabled** unless `true` |
+| `DEMO_MODE` | false | Login screen shows a demo notice with the fixed OTP (needs fixed OTPs on) |
 | `DOCS_ENABLED` | on outside production | Swagger UI at `/docs` |
 | `AUTH_MAX_FAILED_ATTEMPTS`, `AUTH_LOCK_MINUTES` | 5, 15 | Account lockout policy |
 
 Risky-but-valid settings print a warning at startup.
 
 ## Deploying
+
+Step-by-step for a free demo (Neon, Render, Vercel): [`docs/deploy.md`](docs/deploy.md). In general:
 
 1. `NODE_ENV=production`, `DB_SSL=true`, `TRUST_PROXY=true` (if behind a proxy), `CLIENT_URL=https://your-frontend`, a long random `JWT_SECRET`.
 2. `npm run migrate` (as a release step, before starting the new version).
@@ -108,7 +115,7 @@ src/
   utils/ validators/
   db/               migrate.js + migrations/*.sql (versioned), seed.js
 test/               node:test suite (fake pg, app.inject)
-docs/               architecture/, frontend/, testing/, interview/, product/
+docs/               architecture/, modules/, frontend/, testing/, product/, deploy.md
 ```
 
 How the layers connect (dependency injection):
@@ -119,10 +126,8 @@ How the layers connect (dependency injection):
 | Doc | What it is |
 |---|---|
 | [`docs/modules/`](docs/modules/README.md) | One page per module: endpoints, data, rules, known gaps |
-| [`docs/interview/`](docs/interview/README.md) | Interview notes, module by module |
 | [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) | Folder map, layers, request lifecycle, auth design, DB notes, how to add a feature, known gaps |
 | [`docs/architecture/DECISIONS.md`](docs/architecture/DECISIONS.md) | Why things are built this way, accepted trade-offs, roadmap |
-| [`docs/interview/FASTIFY_INTERVIEW_GUIDE.md`](docs/interview/FASTIFY_INTERVIEW_GUIDE.md) | 45 interview Q&A tied to this code, a 2-minute pitch, whiteboard drills, study plan |
 | `docs/product/prd.md`, `docs/frontend/frontendauth.md`, ... | Product requirements and the auth flow (written for the Express version: the flow is still valid, code snippets are not) |
 
 ## Notes

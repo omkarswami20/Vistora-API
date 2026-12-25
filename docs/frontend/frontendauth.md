@@ -1,5 +1,9 @@
 # Vistora Frontend Authentication Integration Guide
 
+> **Changed since this was written:** the refresh token is no longer returned in a body or kept in
+> `localStorage`. It is an HttpOnly cookie, and `/refresh` and `/logout` take no body. See
+> [the auth module](../modules/auth.md). The snippets below are historical.
+
 > **Target Audience:** Frontend AI Agent / Vue.js 3 Developer  
 > **Frontend Stack:** Vue 3 (Composition API `<script setup lang="ts">`) + TanStack Query (`@tanstack/vue-query`) + Pinia + Axios + Vue Router + Tailwind CSS  
 > **Backend Base URL:** `http://localhost:5000`  

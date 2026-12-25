@@ -3,6 +3,9 @@ const createAuthService = require('./auth.service');
 const createAuthController = require('./auth.controller');
 const authRoutes = require('./auth.routes');
 const createOtpProvider = require('./otp');
+const { FIXED_OTP } = require('./otp/fixed.provider');
+const { createSessionCookie } = require('./session-cookie');
+const { createOriginGuard } = require('./origin-guard');
 
 // Composition root of the auth module: build the layers from the inside out and wire them
 // together. Everything the module needs comes from the Fastify instance (dependency injection):
@@ -33,7 +36,18 @@ async function authModule(fastify) {
     fastify.addHook('onClose', async () => clearInterval(timer));
   }
 
-  await fastify.register(authRoutes, { controller: createAuthController(authService) });
+  const sessionCookie = createSessionCookie({
+    ...fastify.config.sessionCookie,
+    maxAgeMs: fastify.tokens.REFRESH_TTL_MS,
+  });
+
+  await fastify.register(authRoutes, {
+    controller: createAuthController(authService, sessionCookie, {
+      // The code is public knowledge only when the operator declared this a demo.
+      demoOtp: fastify.config.demoMode ? FIXED_OTP : null,
+    }),
+    requireTrustedOrigin: createOriginGuard(fastify.config.corsOrigins),
+  });
 }
 
 module.exports = authModule;

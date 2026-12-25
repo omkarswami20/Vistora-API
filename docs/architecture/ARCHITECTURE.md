@@ -1,9 +1,8 @@
 # Vistora API: Architecture Reference
 
 > The current code is **Fastify 5 + PostgreSQL, plain JavaScript**. The older documents in this
-> folder (`SYSTEM_FLOW_AND_ARCHITECTURE.md`, `ANSWER.md`, ...) were written for the Express version:
+> folder (`SYSTEM_FLOW_AND_ARCHITECTURE.md`, ...) were written for the Express version:
 > the *product* and *auth flow* explanations are still correct, the *code* parts are not.
-> Interview preparation: [`FASTIFY_INTERVIEW_GUIDE.md`](../interview/FASTIFY_INTERVIEW_GUIDE.md).
 
 ## 1. The big picture
 
@@ -66,7 +65,7 @@ src/
   db/                 migrate.js + migrations/NNN_*.sql . seed.js  (npm run migrate / seed)
 
 test/                 node:test suite, runs with NO database (fake pg)  ->  npm test
-docs/                 this file, the interview guide, product docs
+docs/                 this file, module pages, deploy steps, product docs
 ```
 
 ## 3. The layers and their rules
@@ -169,12 +168,14 @@ register ──► otp/request ──► otp/verify ──┬─ ADMIN ───
                                                                   |
                               mpin/set (first time) or mpin/verify ◄┘
                                                 |
-                                      access (15 min) + refresh (7 days)
+                                      access (15 min) + refresh (7 days, HttpOnly cookie)
 ```
 
 | Decision | Why |
 |---|---|
 | **Three JWT signing keys** derived from `JWT_SECRET` with HMAC (`access`, `refresh`, `otp-ticket`) | A token for one purpose can never verify as another (an OTP ticket is useless as an access token), with no extra env vars |
+| **Refresh token only in an HttpOnly cookie** (`Path=/api/auth`, `SameSite=Strict`, `Secure` in production) | Page scripts cannot read it, so an XSS bug cannot copy a 7-day session. The access token stays in the app's memory |
+| **Origin check on the cookie routes** | CSRF: a browser cannot fake `Origin`, so another website cannot use or plant the cookie. See [auth module](../modules/auth.md) |
 | **Refresh token stored as SHA-256 hash** | A leaked database cannot be replayed. SHA-256 (not bcrypt) is right here: the token is long and random, and we must look it up by its hash |
 | **Single-use refresh (rotation)** via one atomic `DELETE ... RETURNING` | Two parallel requests cannot both succeed (no check-then-delete race) |
 | **Reuse detection**: valid signature but not in the DB -> revoke all of that user's sessions | A replayed old token may mean theft |
@@ -283,8 +284,8 @@ Still open (see `docs/architecture/DECISIONS.md` for the reasoning and the plann
 - Rate-limit counters live in memory (one instance, reset on restart). Use Redis for several instances.
 - User enumeration: `/otp/request` answers 404 for an unknown mobile and `/register` 409 for an
   existing one. Kept because the frontend relies on these responses.
-- Refresh-token reuse detection revokes every session; two tabs refreshing at the same instant can
-  log a user out.
+- Refresh-token reuse detection revokes every session. The web app serialises refresh across tabs
+  (Web Locks); another client refreshing twice at once would still be logged out.
 - A 4-digit MPIN is weak against an offline attack if the database leaks (bcrypt only slows it).
 - Plain JavaScript: no compile-time types (Zod covers the edges; JSDoc/TypeScript would add more).
 - No Dockerfile and no real-database integration tests (the migration SQL and the SQL in the

@@ -22,7 +22,7 @@ let app;
 let caller = 0;
 
 // Every call uses its own IP so the per-IP rate limit does not interfere with these tests.
-function request(method, url, { payload, token } = {}) {
+function request(method, url, { payload, token, refreshToken } = {}) {
   caller += 1;
   return app.inject({
     method,
@@ -30,8 +30,12 @@ function request(method, url, { payload, token } = {}) {
     payload,
     remoteAddress: `10.0.${Math.floor(caller / 250)}.${(caller % 250) + 1}`,
     headers: token ? { authorization: `Bearer ${token}` } : {},
+    cookies: refreshToken ? { vistora_refresh: refreshToken } : {},
   });
 }
+
+const refreshTokenOf = (response) =>
+  response.cookies.find((cookie) => cookie.name === 'vistora_refresh')?.value;
 
 async function register(label, mobile) {
   const response = await request('POST', '/api/auth/register', {
@@ -95,7 +99,8 @@ describe('against a real Postgres', () => {
 
       const set = await request('POST', '/api/auth/mpin/set', { payload });
       assert.equal(set.statusCode, 200, set.body);
-      user.session = set.json();
+      user.session = { ...set.json(), refreshToken: refreshTokenOf(set) };
+      assert.ok(user.session.refreshToken);
 
       const replay = await request('POST', '/api/auth/mpin/set', { payload });
       assert.equal(replay.statusCode, 401, replay.body);
@@ -110,10 +115,10 @@ describe('against a real Postgres', () => {
   });
 
   it('lets exactly one of two parallel refreshes use the same token', async () => {
-    const payload = { refreshToken: guest.session.refreshToken };
+    const { refreshToken } = guest.session;
     const results = await Promise.all([
-      request('POST', '/api/auth/refresh', { payload }),
-      request('POST', '/api/auth/refresh', { payload }),
+      request('POST', '/api/auth/refresh', { refreshToken }),
+      request('POST', '/api/auth/refresh', { refreshToken }),
     ]);
     assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 401]);
   });
@@ -127,7 +132,7 @@ describe('against a real Postgres', () => {
     assert.equal(unlock.statusCode, 200, unlock.body);
 
     const logout = await request('POST', '/api/auth/logout', {
-      payload: { refreshToken: host.session.refreshToken },
+      refreshToken: host.session.refreshToken,
     });
     assert.equal(logout.statusCode, 200, logout.body);
 

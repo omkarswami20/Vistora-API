@@ -35,36 +35,25 @@ const mpinVerifyBody = mpinSetBody;
 
 const mpinUnlockBody = z.object({ mpin: mpinSchema }).strict();
 
-// Refresh / logout accept the token in the body OR in a `refreshToken` cookie, so the body is optional.
-const refreshTokenBody = z
-  .object({
-    refreshToken: z.string().trim().min(1, 'Refresh token is required').optional(),
-  })
-  .optional();
-
 // ---------- responses ----------
-const tokenPair = {
-  accessToken: z.string(),
-  refreshToken: z.string(),
-};
+// No refresh token here on purpose: it is sent only as an HttpOnly cookie.
 
 const responses = {
+  loginOptions: z.object({ demoMode: z.boolean(), demoOtp: z.string().optional() }),
   me: z.object({ user: userSchema }),
   register: z.object({ message: z.string(), user: userSchema }),
   otpRequest: z.object({ message: z.string(), otpSent: z.boolean(), role: z.string() }),
-  // ADMIN gets tokens straight away; Members get a short-lived otpTicket + next step.
+  // ADMIN gets a session straight away; Members get a short-lived otpTicket + next step.
   otpVerify: z.object({
     message: z.string(),
     role: z.string().optional(),
     user: userSchema.optional(),
-    ...Object.fromEntries(
-      Object.entries(tokenPair).map(([key, schema]) => [key, schema.optional()]),
-    ),
+    accessToken: z.string().optional(),
     status: z.enum(['ENTER_MPIN', 'SET_MPIN_REQUIRED']).optional(),
     otpTicket: z.string().optional(),
   }),
-  session: z.object({ message: z.string(), user: userSchema, ...tokenPair }),
-  refresh: z.object({ message: z.string(), ...tokenPair }),
+  session: z.object({ message: z.string(), user: userSchema, accessToken: z.string() }),
+  refresh: z.object({ message: z.string(), accessToken: z.string() }),
   unlock: z.object({ message: z.string(), unlocked: z.boolean() }),
   loggedOut: z.object({ message: z.string(), loggedOut: z.boolean() }),
 };
@@ -76,6 +65,5 @@ module.exports = {
   mpinSetBody,
   mpinVerifyBody,
   mpinUnlockBody,
-  refreshTokenBody,
   responses,
 };

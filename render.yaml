@@ -1,0 +1,36 @@
+# Render Blueprint for the API. Steps: docs/deploy.md.
+# `sync: false` values are typed into the Render dashboard and never stored in git.
+services:
+  - type: web
+    name: vistora-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    # Deploy only commits whose CI passed.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_SSL
+        value: 'true'
+      - key: TRUST_PROXY
+        value: 'true'
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_HOST
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # The frontend origin, e.g. https://your-app.vercel.app (no trailing slash).
+      - key: CLIENT_URL
+        sync: false
+      # Both off: nobody can sign in until you decide this is a public demo. Read docs/deploy.md.
+      - key: ALLOW_FIXED_OTP
+        value: 'false'
+      - key: DEMO_MODE
+        value: 'false'

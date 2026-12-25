@@ -10,3 +10,7 @@ build/
 .DS_Store
 Thumbs.db
 .neon
+
+# Local context for AI tools: kept on this machine only
+.claude/
+CLAUDE.md

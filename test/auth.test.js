@@ -1,6 +1,6 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildTestApp, login } = require('./helpers/build-test-app');
+const { buildTestApp, login, refreshCookie, withCookie } = require('./helpers/build-test-app');
 
 describe('auth: registration', () => {
   let app;
@@ -115,29 +115,17 @@ describe('auth: OTP + MPIN login and refresh-token rotation', () => {
   it('rotates the refresh token and detects reuse of an old one', async () => {
     const first = await login(app, '9000000001', '123456');
 
-    const rotated = await app.inject({
-      method: 'POST',
-      url: '/api/auth/refresh',
-      payload: { refreshToken: first.refreshToken },
-    });
+    const rotated = await withCookie(app, '/api/auth/refresh', first.refreshToken);
     assert.equal(rotated.statusCode, 200);
-    const second = rotated.json();
-    assert.notEqual(second.refreshToken, first.refreshToken);
+    const second = refreshCookie(rotated).value;
+    assert.notEqual(second, first.refreshToken);
 
     // Replaying the OLD token is refused...
-    const replay = await app.inject({
-      method: 'POST',
-      url: '/api/auth/refresh',
-      payload: { refreshToken: first.refreshToken },
-    });
+    const replay = await withCookie(app, '/api/auth/refresh', first.refreshToken);
     assert.equal(replay.statusCode, 401);
 
     // ...and because it may have been stolen, the NEW token is revoked too (reuse detection).
-    const afterReplay = await app.inject({
-      method: 'POST',
-      url: '/api/auth/refresh',
-      payload: { refreshToken: second.refreshToken },
-    });
+    const afterReplay = await withCookie(app, '/api/auth/refresh', second);
     assert.equal(afterReplay.statusCode, 401);
   });
 
@@ -163,11 +151,7 @@ describe('auth: OTP + MPIN login and refresh-token rotation', () => {
     });
     assert.equal(out.statusCode, 200);
 
-    const refresh = await app.inject({
-      method: 'POST',
-      url: '/api/auth/refresh',
-      payload: { refreshToken: session.refreshToken },
-    });
+    const refresh = await withCookie(app, '/api/auth/refresh', session.refreshToken);
     assert.equal(refresh.statusCode, 401);
   });
 });

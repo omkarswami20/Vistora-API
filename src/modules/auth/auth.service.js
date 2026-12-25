@@ -241,11 +241,9 @@ function createAuthService({ authRepository, tokens, otpProvider, lockout }) {
       return { unlocked: true };
     },
 
-    async logout({ refreshToken, userId }) {
+    async logout({ refreshToken }) {
       if (refreshToken) {
         await authRepository.deleteRefreshToken(tokens.hash(refreshToken));
-      } else if (userId) {
-        await authRepository.deleteRefreshTokensByUserId(userId);
       }
 
       return { loggedOut: true };

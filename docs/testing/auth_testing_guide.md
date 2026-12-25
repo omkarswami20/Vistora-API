@@ -247,17 +247,16 @@ Directly issues Access Token + Refresh Token (skips MPIN flow).
 
 ## 🔄 4. Session Renewal, Tab Unlock & Logout
 
+> The refresh token is no longer in any response or request body. Login sets it as the
+> `vistora_refresh` HttpOnly cookie and Postman / Swagger send it back automatically. Ignore the
+> `refreshToken` fields in the older examples above.
+
 ### Session Refresh (`/api/auth/refresh`)
 Generates a new short-lived Access Token (15m) using a valid 7-day Refresh Token.
 
 - **Method**: `POST`
 - **Endpoint**: `/api/auth/refresh`
-- **Body (raw JSON)**:
-```json
-{
-  "refreshToken": "<paste_refreshToken>"
-}
-```
+- **Body**: none (the cookie is sent automatically)
 - **Expected Status**: `200 OK`
 - **Response**:
 ```json
@@ -300,12 +299,7 @@ Revokes the refresh token from the database.
 
 - **Method**: `POST`
 - **Endpoint**: `/api/auth/logout`
-- **Body (raw JSON)**:
-```json
-{
-  "refreshToken": "<paste_refreshToken>"
-}
-```
+- **Body**: none (the cookie is sent automatically)
 - **Expected Status**: `200 OK`
 - **Response**:
 ```json
