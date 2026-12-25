@@ -41,7 +41,8 @@ migrations, `/docs` off in production, startup warnings for risky settings, ESLi
 
 Verified: migrations and repository SQL pass against a real Postgres 17 (`test/integration`).
 
-Plan: backend first, one branch per module, each with interview notes in `docs/interview/`. The
+Plan: backend first, one branch per module. Each needs Swagger descriptions, a page in
+`docs/modules/` and interview notes in `docs/interview/`. The
 order is the roadmap in `docs/architecture/DECISIONS.md`. A module's fixes go on its own branch.
 
 ## Housekeeping questions for the user
