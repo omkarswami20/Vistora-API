@@ -48,4 +48,4 @@ const responses = {
   many: z.object({ bookings: z.array(booking) }),
 };
 
-module.exports = { createBookingBody, bookingIdParams, listQuery, actionBody, responses };
+module.exports = { booking, createBookingBody, bookingIdParams, listQuery, actionBody, responses };

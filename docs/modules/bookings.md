@@ -20,3 +20,14 @@ PENDING -> REJECTED (host) or CANCELLED (guest)
 
 ## Known gaps
 No payment, no expiry of unanswered requests, no notifications.
+
+## Trip page
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /:id` | guest or host of that booking | Booking plus arrival guide (guide only when CONFIRMED) |
+| `GET`, `PUT /guides/:propertyId` | listing owner | Address, check-in and check-out times, Wi-Fi, house rules |
+| `GET`, `POST /:id/messages` | guest or host of that booking | Chat; sending needs a CONFIRMED stay |
+
+The browser polls the chat every few seconds. No WebSocket: less to run, and a few seconds of delay is
+fine here.

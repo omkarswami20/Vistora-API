@@ -14,3 +14,14 @@ row and gets 409.
 **Why compute the price on the server?** A client can send any number.
 
 **What is missing for production?** Payments, expiry of unanswered requests, notifications.
+
+## The trip page
+
+**Why does chat open only after confirmation?** Phone numbers are hidden until then. An open chat
+would let people swap numbers and skip the booking.
+
+**Why polling and not WebSockets?** One small request every few seconds is simple and enough for this
+size. With many open chats I would move to Socket.IO with a Redis adapter.
+
+**How do you stop someone reading another guest's chat?** Every trip route first loads the booking and
+checks the caller is its guest or host. Anyone else gets the same 404 as a missing booking.

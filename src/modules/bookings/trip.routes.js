@@ -1,0 +1,69 @@
+const { guideBody, messageBody, responses } = require('./trip.schemas');
+const { bookingIdParams } = require('./booking.schemas');
+const { errorResponses } = require('../../validators/common.validation');
+
+// Registered next to the booking routes, under /api/bookings.
+async function tripRoutes(fastify, { controller }) {
+  const member = () => [fastify.authenticate, fastify.requireRole(['MEMBER'])];
+  const docs = (summary, description, extra) => ({
+    tags: ['Bookings'],
+    summary,
+    description,
+    security: [{ bearerAuth: [] }],
+    ...extra,
+  });
+  const ok = (schema, code = 200) => ({ [code]: schema, ...errorResponses });
+
+  fastify.get('/:id', {
+    onRequest: member(),
+    schema: docs(
+      'One trip, for its guest or host',
+      'The arrival guide is filled in only for CONFIRMED stays.\n\n**Errors:** 401, 403, 404.',
+      { params: bookingIdParams, response: ok(responses.trip) },
+    ),
+    handler: controller.getTrip,
+  });
+
+  // `:id` here is a property id.
+  fastify.get('/guides/:id', {
+    onRequest: member(),
+    schema: docs(
+      'Read the arrival guide of your listing',
+      'The id is the property id.\n\n**Errors:** 401, 403, 404 not your listing.',
+      { params: bookingIdParams, response: ok(responses.guide) },
+    ),
+    handler: controller.getGuide,
+  });
+
+  fastify.put('/guides/:id', {
+    onRequest: member(),
+    schema: docs(
+      'Write the arrival guide of your listing',
+      'The id is the property id.\n\n**Errors:** 400, 401, 403, 404 not your listing.',
+      { params: bookingIdParams, body: guideBody, response: ok(responses.guide) },
+    ),
+    handler: controller.saveGuide,
+  });
+
+  fastify.get('/:id/messages', {
+    onRequest: member(),
+    schema: docs('Read the trip chat', 'Newest 200.\n\n**Errors:** 401, 403, 404.', {
+      params: bookingIdParams,
+      response: ok(responses.messages),
+    }),
+    handler: controller.listMessages,
+  });
+
+  fastify.post('/:id/messages', {
+    onRequest: member(),
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: docs(
+      'Send a chat message',
+      'Only for CONFIRMED stays.\n\n**Errors:** 400, 401, 403, 404, 409 not confirmed, 429.',
+      { params: bookingIdParams, body: messageBody, response: ok(responses.message, 201) },
+    ),
+    handler: controller.sendMessage,
+  });
+}
+
+module.exports = tripRoutes;

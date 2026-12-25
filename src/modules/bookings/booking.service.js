@@ -17,7 +17,20 @@ const forViewer = (booking, userId) => ({
 const datesTaken = () => new AppError('Those dates are already booked', 409);
 
 function createBookingService({ bookingRepository }) {
+  // 404 for anyone who is neither the guest nor the host, so ids reveal nothing.
+  async function partyBooking(userId, bookingId) {
+    const booking = await bookingRepository.findById(bookingId);
+    if (!booking || ![booking.guest_id, booking.host_id].includes(userId)) {
+      throw new AppError('Booking not found', 404);
+    }
+    return booking;
+  }
+
   return {
+    async getForParty(userId, bookingId) {
+      return forViewer(await partyBooking(userId, bookingId), userId);
+    },
+
     async requestBooking(guestId, { property_id: propertyId, check_in, check_out, guests }) {
       const nights = countNights(check_in, check_out);
 
@@ -54,9 +67,7 @@ function createBookingService({ bookingRepository }) {
     },
 
     async act(user, bookingId, action) {
-      const booking = await bookingRepository.findById(bookingId);
-      const isParty = booking && [booking.guest_id, booking.host_id].includes(user.id);
-      if (!isParty) throw new AppError('Booking not found', 404);
+      const booking = await partyBooking(user.id, bookingId);
 
       const status = nextStatus(booking, action, sideOf(booking, user.id));
       try {

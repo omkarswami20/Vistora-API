@@ -353,6 +353,39 @@ describe('against a real Postgres', () => {
     const hosting = await request('GET', '/api/bookings?as=host', { token: hostToken });
     assert.ok(hosting.json().bookings.every((b) => b.side === 'HOST'));
 
+    // The trip page: the guide and chat open up only for the confirmed stay.
+    const loser = winner.id === first.booking.id ? second : first;
+    const guest1 = winner.id === first.booking.id ? first : second;
+    const guideUrl = `/api/bookings/guides/${first.propertyId}`;
+    const guide = {
+      address: '12 Lake Road, Pawna',
+      check_in_time: '14:00',
+      check_out_time: '11:00',
+    };
+    const saved = await request('PUT', guideUrl, { token: hostToken, payload: guide });
+    assert.equal(saved.statusCode, 200, saved.body);
+    const notOwner = await request('GET', guideUrl, { token: guest1.token });
+    assert.equal(notOwner.statusCode, 404, notOwner.body);
+
+    const trip = async (who) =>
+      (await request('GET', `/api/bookings/${who.booking.id}`, { token: who.token })).json();
+    assert.equal((await trip(guest1)).guide.address, guide.address);
+    assert.equal((await trip(loser)).guide, null, 'no address before confirmation');
+
+    const chat = (who, token, body) =>
+      request('POST', `/api/bookings/${who.booking.id}/messages`, { token, payload: { body } });
+    assert.equal((await chat(loser, loser.token, 'hi')).statusCode, 409);
+    assert.equal((await chat(guest1, guest1.token, 'What time can we arrive?')).statusCode, 201);
+    assert.equal((await chat(guest1, hostToken, 'Any time after two.')).statusCode, 201);
+    assert.equal((await chat(guest1, loser.token, 'let me in')).statusCode, 404);
+    const thread = await request('GET', `/api/bookings/${winner.id}/messages`, {
+      token: hostToken,
+    });
+    assert.deepEqual(
+      thread.json().messages.map((m) => m.mine),
+      [false, true],
+    );
+
     // A third account cannot touch someone else's booking.
     const third = await ask('9100000013', '2099-02-01', '2099-02-02');
     const stranger = await request('PATCH', `/api/bookings/${winner.id}`, {
