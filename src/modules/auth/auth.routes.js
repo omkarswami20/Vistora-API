@@ -31,6 +31,9 @@ async function authRoutes(fastify, { controller }) {
     schema: {
       tags: ['Auth'],
       summary: 'Register a new GUEST or HOST account',
+      description:
+        'Creates an account. No OTP is sent and no tokens are returned: log in with `/otp/request` next.\n\n' +
+        '**Errors:** 400 invalid body, 409 mobile or email already registered.',
       body: registerBody,
       response: { 201: responses.register, ...errorResponses },
     },
@@ -42,6 +45,10 @@ async function authRoutes(fastify, { controller }) {
     schema: {
       tags: ['Auth'],
       summary: 'Request a login OTP (rate limited: 5/min)',
+      description:
+        'Login step 1. Returns the account role so the client can show the right screen.\n\n' +
+        '**Errors:** 403 suspended, 404 unknown mobile, 429 too many requests or account locked, ' +
+        '503 no OTP provider configured.',
       body: otpRequestBody,
       response: { 200: responses.otpRequest, ...errorResponses },
     },
@@ -53,6 +60,11 @@ async function authRoutes(fastify, { controller }) {
     schema: {
       tags: ['Auth'],
       summary: 'Verify OTP. ADMIN gets tokens; GUEST/HOST get a 2-minute otpTicket',
+      description:
+        'ADMIN receives `user`, `accessToken` and `refreshToken`. GUEST and HOST receive `status` ' +
+        '(`SET_MPIN_REQUIRED` or `ENTER_MPIN`) and a single-use `otpTicket`.\n\n' +
+        '**Errors:** 400 wrong OTP, 403 suspended, 404 unknown mobile, 429 rate limit or account locked, ' +
+        '503 no OTP provider configured.',
       body: otpVerifyBody,
       response: { 200: responses.otpVerify, ...errorResponses },
     },
@@ -62,7 +74,11 @@ async function authRoutes(fastify, { controller }) {
   fastify.post('/mpin/set', {
     schema: {
       tags: ['Auth'],
-      summary: 'Set the 4-digit MPIN for the first time (needs otpTicket)',
+      summary: 'Set the 4-digit MPIN (needs otpTicket)',
+      description:
+        'Stores the MPIN and returns a session. It currently also replaces an existing MPIN.\n\n' +
+        '**Errors:** 401 ticket invalid, expired or already used, 403 suspended, 404 unknown mobile, ' +
+        '429 account locked.',
       body: mpinSetBody,
       response: { 200: responses.session, ...errorResponses },
     },
@@ -74,6 +90,10 @@ async function authRoutes(fastify, { controller }) {
     schema: {
       tags: ['Auth'],
       summary: 'Login with MPIN (needs otpTicket, rate limited: 5/min)',
+      description:
+        'Login step 2 for returning users. A wrong MPIN does not use up the ticket.\n\n' +
+        '**Errors:** 400 wrong or unset MPIN, 401 ticket invalid, expired or used, 403 suspended, ' +
+        '404 unknown mobile, 429 rate limit or account locked.',
       body: mpinVerifyBody,
       response: { 200: responses.session, ...errorResponses },
     },
@@ -86,7 +106,8 @@ async function authRoutes(fastify, { controller }) {
       summary: 'Rotate the refresh token and get a new access token',
       description:
         'Send `refreshToken` in the body or as a `refreshToken` cookie. Each refresh token works ' +
-        'once; replaying an old one revokes every session of that user.',
+        'once; replaying an old one revokes every session of that user.\n\n' +
+        '**Errors:** 400 no token sent, 401 invalid, expired or already used, 403 suspended.',
       body: refreshTokenBody,
       response: { 200: responses.refresh, ...errorResponses },
     },
@@ -98,6 +119,10 @@ async function authRoutes(fastify, { controller }) {
     schema: {
       tags: ['Auth'],
       summary: 'Unlock the app screen with MPIN',
+      description:
+        'Checks the MPIN of the logged-in user. Issues no tokens. ADMIN has no MPIN and is always unlocked.\n\n' +
+        '**Errors:** 400 wrong or unset MPIN, 401 missing or expired access token, 403 suspended, ' +
+        '429 account locked.',
       security: secured,
       body: mpinUnlockBody,
       response: { 200: responses.unlock, ...errorResponses },
@@ -109,7 +134,9 @@ async function authRoutes(fastify, { controller }) {
     schema: {
       tags: ['Auth'],
       summary: 'Revoke one refresh token',
-      description: 'Send `refreshToken` in the body or as a `refreshToken` cookie.',
+      description:
+        'Send `refreshToken` in the body or as a `refreshToken` cookie. Without one, nothing is ' +
+        'revoked. An issued access token stays valid until it expires (15 minutes).',
       body: refreshTokenBody,
       response: { 200: responses.loggedOut, ...errorResponses },
     },
@@ -121,6 +148,9 @@ async function authRoutes(fastify, { controller }) {
     schema: {
       tags: ['Auth'],
       summary: 'Revoke every refresh token of the current user',
+      description:
+        'Logs out every device once its access token expires.\n\n' +
+        '**Errors:** 401 missing or expired access token, 403 suspended.',
       security: secured,
       response: { 200: responses.loggedOut, ...errorResponses },
     },

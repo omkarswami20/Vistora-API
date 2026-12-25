@@ -18,6 +18,9 @@ async function propertyRoutes(fastify, { controller }) {
     schema: {
       tags: ['Properties'],
       summary: 'Browse active properties (public, paginated)',
+      description:
+        'Newest first. `count` is the number of items in this page, not the total.\n\n' +
+        '**Errors:** 400 `limit` outside 1-100 or negative `offset`.',
       querystring: listQuery,
       response: { 200: responses.list, ...errorResponses },
     },
@@ -28,6 +31,7 @@ async function propertyRoutes(fastify, { controller }) {
     schema: {
       tags: ['Properties'],
       summary: 'List the available amenities (public)',
+      description: 'Use the returned ids in `amenity_ids` when listing a property.',
       response: { 200: responses.amenities, ...errorResponses },
     },
     handler: controller.getAmenities,
@@ -51,6 +55,10 @@ async function propertyRoutes(fastify, { controller }) {
     schema: {
       tags: ['Properties'],
       summary: 'Draft a listing description with AI (HOST only, 5/min)',
+      description:
+        'Returns a draft for the host to review. Nothing is saved.\n\n' +
+        '**Errors:** 400 invalid body, 401, 403 not a HOST, 429 more than 5 a minute, 502 AI error or ' +
+        'unusable reply, 503 AI not configured or busy, 504 AI timeout.',
       security: secured,
       body: generateDescriptionBody,
       response: { 200: responses.generated, ...errorResponses },
@@ -63,6 +71,9 @@ async function propertyRoutes(fastify, { controller }) {
     schema: {
       tags: ['Properties'],
       summary: 'List a new property (HOST only)',
+      description:
+        'Saves the property, images and amenities in one transaction. The host comes from the token.\n\n' +
+        '**Errors:** 400 invalid body, 401, 403 not a HOST. An unknown amenity id currently returns 500.',
       security: secured,
       body: createPropertyBody,
       response: { 201: responses.created, ...errorResponses },
@@ -75,6 +86,7 @@ async function propertyRoutes(fastify, { controller }) {
     schema: {
       tags: ['Properties'],
       summary: "View the logged-in host's own listings (HOST only)",
+      description: 'Includes inactive listings.\n\n**Errors:** 401, 403 not a HOST.',
       security: secured,
       response: { 200: responses.mine, ...errorResponses },
     },
@@ -93,6 +105,9 @@ async function propertyRoutes(fastify, { controller }) {
     schema: {
       tags: ['Properties'],
       summary: 'Property details with images & amenities (public)',
+      description:
+        'Shows the host name only, never contact details.\n\n' +
+        '**Errors:** 400 invalid id, 404 missing or inactive.',
       params: propertyIdParams,
       response: { 200: responses.details, ...errorResponses },
     },

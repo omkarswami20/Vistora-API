@@ -8,7 +8,8 @@ const createPropertyBody = z
       .string({ error: 'Title is required' })
       .trim()
       .min(3, 'Title must be at least 3 characters')
-      .max(150, 'Title cannot exceed 150 characters'),
+      .max(150, 'Title cannot exceed 150 characters')
+      .meta({ examples: ['Lake view cottage'] }),
 
     description: z
       .string()
@@ -20,20 +21,29 @@ const createPropertyBody = z
       .string({ error: 'Location is required' })
       .trim()
       .min(2, 'Location must be at least 2 characters')
-      .max(150, 'Location cannot exceed 150 characters'),
+      .max(150, 'Location cannot exceed 150 characters')
+      .meta({ examples: ['Pune'] }),
 
     price_per_night: z
       .number({ error: 'Price per night is required' })
-      .positive('Price per night must be greater than 0'),
+      .positive('Price per night must be greater than 0')
+      .meta({ examples: [2500] }),
 
     max_guests: z
       .number({ error: 'Max guests is required' })
       .int('Max guests must be an integer')
-      .min(1, 'Property must accommodate at least 1 guest'),
+      .min(1, 'Property must accommodate at least 1 guest')
+      .meta({ examples: [4] }),
 
-    images: z.array(z.string().url('Each image must be a valid URL')).default([]),
+    images: z
+      .array(z.string().url('Each image must be a valid URL'))
+      .default([])
+      .meta({ description: 'Image URLs (files are not uploaded)' }),
 
-    amenity_ids: z.array(z.number().int('Amenity ID must be an integer')).default([]),
+    amenity_ids: z
+      .array(z.number().int('Amenity ID must be an integer'))
+      .default([])
+      .meta({ description: 'Ids from GET /api/properties/amenities' }),
   })
   .strict();
 

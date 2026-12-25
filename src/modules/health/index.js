@@ -1,5 +1,5 @@
 const { z } = require('zod');
-const { isoDate } = require('../../validators/common.validation');
+const { isoDate, errorResponses } = require('../../validators/common.validation');
 
 const messageResponse = z.object({ message: z.string() });
 
@@ -9,6 +9,7 @@ async function healthModule(fastify) {
     schema: {
       tags: ['Health'],
       summary: 'API liveness check',
+      description: 'Answers without touching the database.',
       response: { 200: messageResponse },
     },
     handler: async () => ({ message: 'API is running' }),
@@ -18,7 +19,8 @@ async function healthModule(fastify) {
     schema: {
       tags: ['Health'],
       summary: 'Check the PostgreSQL connection',
-      response: { 200: messageResponse.extend({ connectedAt: isoDate }) },
+      description: 'Runs `SELECT NOW()`. Returns 500 if the database is unreachable.',
+      response: { 200: messageResponse.extend({ connectedAt: isoDate }), ...errorResponses },
     },
     handler: async () => {
       const { rows } = await fastify.pg.query('SELECT NOW() AS connected_at');

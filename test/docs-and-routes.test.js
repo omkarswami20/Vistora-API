@@ -29,6 +29,15 @@ describe('swagger docs', () => {
     }
   });
 
+  it('gives every endpoint a tag, a summary and a description', () => {
+    for (const [path, operations] of Object.entries(spec.paths)) {
+      for (const [method, operation] of Object.entries(operations)) {
+        const { tags, summary, description } = operation;
+        assert.ok(tags?.length && summary && description, `undocumented: ${method} ${path}`);
+      }
+    }
+  });
+
   it('generates request bodies from the Zod schemas', () => {
     const body =
       spec.paths['/api/auth/register'].post.requestBody.content['application/json'].schema;
