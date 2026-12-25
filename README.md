@@ -45,6 +45,7 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 | `GET /api/properties/:id` | public | Property details (host name only, no contact data) |
 | `POST /api/properties` | HOST | List a property with images and amenities |
 | `GET /api/properties/my-properties` | HOST | The host's own listings |
+| `PATCH`, `DELETE /api/properties/:id` | HOST (owner) | Edit or delete a listing |
 | `PATCH /api/admin/users/:id/suspend` | ADMIN | Suspend or unsuspend a user and revoke their sessions |
 
 ## Security at a glance

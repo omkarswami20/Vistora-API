@@ -174,6 +174,27 @@ async function createFakePg() {
 
     if (/^DELETE FROM refresh_tokens WHERE expires_at/.test(q)) return rows([]);
 
+    // Edit / delete. Images and amenities are exercised against real Postgres only.
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(q)) return rows([]);
+    if (/^SELECT \* FROM properties WHERE id = \$1 AND host_id = \$2 FOR UPDATE/.test(q))
+      return rows(state.properties.filter((x) => x.id === p1 && x.host_id === p2));
+    if (/^UPDATE properties SET/.test(q)) {
+      const property = state.properties.find((x) => x.id === p1);
+      for (const [, column, n] of q.matchAll(/(\w+) = \$(\d+)/g)) {
+        if (column !== 'id') property[column] = params[n - 1];
+      }
+      property.price_per_night = String(property.price_per_night);
+      return rows([property]);
+    }
+    if (/FROM property_images WHERE property_id = \$1|FROM amenities a JOIN/.test(q))
+      return rows([]);
+    if (/^DELETE FROM properties WHERE id = \$1 AND host_id = \$2/.test(q)) {
+      const index = state.properties.findIndex((x) => x.id === p1 && x.host_id === p2);
+      if (index === -1) return rows([]);
+      state.properties.splice(index, 1);
+      return rows([{ id: p1 }]);
+    }
+
     // One property by id. The fake only does what the SQL says: it applies the is_active filter
     // and returns the host's contact columns ONLY if the query asks for them, so these tests
     // fail if someone re-adds host_email / host_mobile or drops the is_active condition.
@@ -210,9 +231,8 @@ async function createFakePg() {
 
   return {
     query,
-    connect: async () => {
-      throw new Error('fake-pg: transactions are not supported');
-    },
+    // Statements are applied immediately: rollback is only tested against real Postgres.
+    connect: async () => ({ query, release() {} }),
     end: async () => {},
     state,
   };

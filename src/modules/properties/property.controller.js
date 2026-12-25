@@ -17,6 +17,22 @@ function createPropertyController(propertyService, descriptionService) {
       return reply.code(201).send({ message: 'Property created successfully', property });
     },
 
+    // PATCH /api/properties/:id - the owner edits a listing
+    async updateProperty(request) {
+      const property = await propertyService.updateProperty(
+        request.user.id,
+        request.params.id,
+        request.body,
+      );
+      return { message: 'Property updated successfully', property };
+    },
+
+    // DELETE /api/properties/:id - the owner removes a listing
+    async deleteProperty(request) {
+      await propertyService.deleteProperty(request.user.id, request.params.id);
+      return { message: 'Property deleted successfully' };
+    },
+
     // GET /api/properties/:id - one property with images, amenities and host
     async getPropertyById(request) {
       const property = await propertyService.getPropertyById(request.params.id);

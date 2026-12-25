@@ -17,6 +17,15 @@ aggregated with `DISTINCT`.
 
 **How do you stop SQL injection?** Every value is a `$n` parameter.
 
+**How do you stop a host editing someone else's listing?** `host_id` from the token is part of the
+`WHERE` clause. Others get 404, not 403, so they cannot learn which ids exist.
+
+**Why `PATCH` and not `PUT`?** The client sends only what changes. The trap: a schema default would
+turn a missing `images` into `[]` and wipe the photos, so defaults exist only for creation.
+
+**Hard or soft delete?** Hard for now, as nothing refers to a listing yet. Bookings will need the
+history kept, so it becomes a soft delete then.
+
 **Why is the price a string?** `NUMERIC` is exact; a JavaScript float is not.
 
 **Limit and offset: any problem?** Deep offsets get slower and rows can shift between pages. Keyset

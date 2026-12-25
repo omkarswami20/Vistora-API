@@ -199,10 +199,44 @@ describe('against a real Postgres', () => {
         amenity_ids: [999999],
       },
     });
-    assert.ok(response.statusCode >= 400, response.body);
+    assert.equal(response.statusCode, 400, response.body);
 
     const { rows } = await pool.query("SELECT id FROM properties WHERE title = 'Half listing'");
     assert.equal(rows.length, 0);
+  });
+
+  it('edits a listing, replacing lists only when sent, then deletes it', async () => {
+    const token = host.session.accessToken;
+    const mine = await request('GET', '/api/properties/my-properties', { token });
+    const { id } = mine.json().properties[0];
+
+    const renamed = await request('PATCH', `/api/properties/${id}`, {
+      token,
+      payload: { title: 'Lake house two', description: '' },
+    });
+    assert.equal(renamed.statusCode, 200, renamed.body);
+    assert.equal(renamed.json().property.description, null);
+    assert.equal(renamed.json().property.images.length, 2, 'images were not sent, so they stay');
+    assert.equal(renamed.json().property.amenities.length, 2);
+
+    const bad = await request('PATCH', `/api/properties/${id}`, {
+      token,
+      payload: { title: 'Not saved', amenity_ids: [999999] },
+    });
+    assert.equal(bad.statusCode, 400, bad.body);
+
+    const replaced = await request('PATCH', `/api/properties/${id}`, {
+      token,
+      payload: { images: ['https://img.example.com/3.jpg'], amenity_ids: [] },
+    });
+    assert.equal(replaced.json().property.title, 'Lake house two', 'the failed edit rolled back');
+    assert.equal(replaced.json().property.images.length, 1);
+    assert.equal(replaced.json().property.amenities.length, 0);
+
+    const deleted = await request('DELETE', `/api/properties/${id}`, { token });
+    assert.equal(deleted.statusCode, 200, deleted.body);
+    const { rows } = await pool.query('SELECT 1 FROM property_images WHERE property_id = $1', [id]);
+    assert.equal(rows.length, 0, 'images are removed with the listing');
   });
 
   it('suspends a user and blocks them straight away', async () => {

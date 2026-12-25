@@ -2,50 +2,69 @@ const { z } = require('zod');
 const { isoDate } = require('../../validators/common.validation');
 
 // ---------- requests ----------
+// The editable fields of a listing. Defaults are added only for creation: a partial update must not
+// turn a missing `images` into an empty list and wipe the photos.
+const listingFields = {
+  title: z
+    .string({ error: 'Title is required' })
+    .trim()
+    .min(3, 'Title must be at least 3 characters')
+    .max(150, 'Title cannot exceed 150 characters')
+    .meta({ examples: ['Lake view cottage'] }),
+
+  description: z.string().trim().max(2000, 'Description cannot exceed 2000 characters'),
+
+  location: z
+    .string({ error: 'Location is required' })
+    .trim()
+    .min(2, 'Location must be at least 2 characters')
+    .max(150, 'Location cannot exceed 150 characters')
+    .meta({ examples: ['Pune'] }),
+
+  price_per_night: z
+    .number({ error: 'Price per night is required' })
+    .positive('Price per night must be greater than 0')
+    .meta({ examples: [2500] }),
+
+  max_guests: z
+    .number({ error: 'Max guests is required' })
+    .int('Max guests must be an integer')
+    .min(1, 'Property must accommodate at least 1 guest')
+    .meta({ examples: [4] }),
+
+  images: z
+    .array(
+      z
+        .url({ protocol: /^https?$/, error: 'Each image must be a valid http(s) URL' })
+        .max(500, 'Image URLs cannot exceed 500 characters'),
+    )
+    .max(20, 'A listing can have at most 20 images')
+    .meta({ description: 'Image URLs (files are not uploaded)' }),
+
+  amenity_ids: z
+    .array(z.number().int('Amenity ID must be an integer').positive())
+    .max(50)
+    .meta({ description: 'Ids from GET /api/properties/amenities' }),
+};
+
 const createPropertyBody = z
   .object({
-    title: z
-      .string({ error: 'Title is required' })
-      .trim()
-      .min(3, 'Title must be at least 3 characters')
-      .max(150, 'Title cannot exceed 150 characters')
-      .meta({ examples: ['Lake view cottage'] }),
-
-    description: z
-      .string()
-      .trim()
-      .max(2000, 'Description cannot exceed 2000 characters')
-      .optional(),
-
-    location: z
-      .string({ error: 'Location is required' })
-      .trim()
-      .min(2, 'Location must be at least 2 characters')
-      .max(150, 'Location cannot exceed 150 characters')
-      .meta({ examples: ['Pune'] }),
-
-    price_per_night: z
-      .number({ error: 'Price per night is required' })
-      .positive('Price per night must be greater than 0')
-      .meta({ examples: [2500] }),
-
-    max_guests: z
-      .number({ error: 'Max guests is required' })
-      .int('Max guests must be an integer')
-      .min(1, 'Property must accommodate at least 1 guest')
-      .meta({ examples: [4] }),
-
-    images: z
-      .array(z.string().url('Each image must be a valid URL'))
-      .default([])
-      .meta({ description: 'Image URLs (files are not uploaded)' }),
-
-    amenity_ids: z
-      .array(z.number().int('Amenity ID must be an integer'))
-      .default([])
-      .meta({ description: 'Ids from GET /api/properties/amenities' }),
+    ...listingFields,
+    description: listingFields.description.optional(),
+    images: listingFields.images.default([]),
+    amenity_ids: listingFields.amenity_ids.default([]),
   })
   .strict();
+
+// PATCH: send only what changes. `images` and `amenity_ids` replace the whole list.
+const updatePropertyBody = z
+  .object(
+    Object.fromEntries(
+      Object.entries(listingFields).map(([name, schema]) => [name, schema.optional()]),
+    ),
+  )
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, 'Send at least one field to update');
 
 // What the host has typed so far. Every field is length-capped: it all goes into the LLM prompt.
 const generateDescriptionBody = z
@@ -115,6 +134,8 @@ const responses = {
   generated: z.object({ description: z.string() }),
   amenities: z.object({ amenities: z.array(amenity) }),
   created: z.object({ message: z.string(), property: propertyDetails }),
+  updated: z.object({ message: z.string(), property: propertyDetails }),
+  deleted: z.object({ message: z.string() }),
   details: z.object({ property: publicPropertyDetails }),
   mine: z.object({ count: z.number().int(), properties: z.array(propertyWithImages) }),
   list: z.object({ count: z.number().int(), properties: z.array(listItem) }),
@@ -123,6 +144,7 @@ const responses = {
 module.exports = {
   generateDescriptionBody,
   createPropertyBody,
+  updatePropertyBody,
   propertyIdParams,
   listQuery,
   responses,

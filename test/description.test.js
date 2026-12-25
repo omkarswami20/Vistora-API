@@ -134,6 +134,24 @@ describe('properties: AI description', () => {
     assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
   });
 
+  it('does not spend the AI limit on other host routes', async () => {
+    await start();
+    const { accessToken } = await login(app, '9000000001', '123456');
+    const headers = { authorization: `Bearer ${accessToken}` };
+
+    for (let i = 0; i < 8; i += 1) {
+      const res = await app.inject({ method: 'DELETE', url: '/api/properties/999', headers });
+      assert.equal(res.statusCode, 404);
+    }
+    const draft = await app.inject({
+      method: 'POST',
+      url: '/api/properties/generate-description',
+      headers,
+      payload,
+    });
+    assert.equal(draft.statusCode, 200);
+  });
+
   it('lists amenities without logging in', async () => {
     await start();
     const res = await app.inject({ method: 'GET', url: '/api/properties/amenities' });

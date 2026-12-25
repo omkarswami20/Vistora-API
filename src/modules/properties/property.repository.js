@@ -1,3 +1,40 @@
+// Columns a host may change. Column names never come from the request.
+const UPDATABLE = ['title', 'description', 'location', 'price_per_night', 'max_guests'];
+
+async function insertImages(client, propertyId, images) {
+  if (images.length === 0) return [];
+  const { rows } = await client.query(
+    `INSERT INTO property_images (property_id, url)
+     SELECT $1, UNNEST($2::text[])
+     RETURNING id, url`,
+    [propertyId, images],
+  );
+  return rows;
+}
+
+async function insertAmenities(client, propertyId, amenityIds) {
+  const uniqueIds = [...new Set(amenityIds)];
+  if (uniqueIds.length === 0) return [];
+  await client.query(
+    `INSERT INTO property_amenities (property_id, amenity_id)
+     SELECT $1, UNNEST($2::int[])`,
+    [propertyId, uniqueIds],
+  );
+  return selectAmenities(client, propertyId);
+}
+
+async function selectAmenities(client, propertyId) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.name
+     FROM amenities a
+     JOIN property_amenities pa ON pa.amenity_id = a.id
+     WHERE pa.property_id = $1
+     ORDER BY a.name ASC`,
+    [propertyId],
+  );
+  return rows;
+}
+
 function createPropertyRepository(pg) {
   return {
     async findAllAmenities() {
@@ -28,35 +65,8 @@ function createPropertyRepository(pg) {
         );
         const property = rows[0];
 
-        let savedImages = [];
-        if (images.length > 0) {
-          const result = await client.query(
-            `INSERT INTO property_images (property_id, url)
-             SELECT $1, UNNEST($2::text[])
-             RETURNING id, url`,
-            [property.id, images],
-          );
-          savedImages = result.rows;
-        }
-
-        let savedAmenities = [];
-        const uniqueAmenityIds = [...new Set(amenityIds)];
-        if (uniqueAmenityIds.length > 0) {
-          const result = await client.query(
-            `WITH inserted AS (
-               INSERT INTO property_amenities (property_id, amenity_id)
-               SELECT $1, UNNEST($2::int[])
-               ON CONFLICT (property_id, amenity_id) DO NOTHING
-             )
-             SELECT a.id, a.name
-             FROM amenities a
-             JOIN property_amenities pa ON pa.amenity_id = a.id
-             WHERE pa.property_id = $1
-             ORDER BY a.name ASC`,
-            [property.id, uniqueAmenityIds],
-          );
-          savedAmenities = result.rows;
-        }
+        const savedImages = await insertImages(client, property.id, images);
+        const savedAmenities = await insertAmenities(client, property.id, amenityIds);
 
         await client.query('COMMIT');
 
@@ -67,6 +77,71 @@ function createPropertyRepository(pg) {
       } finally {
         client.release(); // always give the connection back to the pool
       }
+    },
+
+    // Changes a listing owned by hostId, all or nothing. Returns null when there is no such
+    // listing OR it belongs to someone else. `images` / `amenityIds` are replaced when given.
+    async updatePropertyWithDetails(propertyId, hostId, fields, images, amenityIds) {
+      const client = await pg.connect();
+
+      try {
+        await client.query('BEGIN');
+
+        // FOR UPDATE: two edits of the same listing run one after the other.
+        const owned = await client.query(
+          'SELECT * FROM properties WHERE id = $1 AND host_id = $2 FOR UPDATE',
+          [propertyId, hostId],
+        );
+        let property = owned.rows[0];
+        if (!property) {
+          await client.query('ROLLBACK');
+          return null;
+        }
+
+        const columns = UPDATABLE.filter((column) => fields[column] !== undefined);
+        if (columns.length > 0) {
+          const assignments = columns.map((column, i) => `${column} = $${i + 2}`).join(', ');
+          const result = await client.query(
+            `UPDATE properties SET ${assignments} WHERE id = $1 RETURNING *`,
+            [propertyId, ...columns.map((column) => fields[column])],
+          );
+          property = result.rows[0];
+        }
+
+        if (images !== undefined) {
+          await client.query('DELETE FROM property_images WHERE property_id = $1', [propertyId]);
+          await insertImages(client, propertyId, images);
+        }
+        if (amenityIds !== undefined) {
+          await client.query('DELETE FROM property_amenities WHERE property_id = $1', [propertyId]);
+          await insertAmenities(client, propertyId, amenityIds);
+        }
+
+        const savedImages = await client.query(
+          'SELECT id, url FROM property_images WHERE property_id = $1 ORDER BY id',
+          [propertyId],
+        );
+        const savedAmenities = await selectAmenities(client, propertyId);
+
+        await client.query('COMMIT');
+
+        return { ...property, images: savedImages.rows, amenities: savedAmenities };
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+
+    // Images, amenities and availability go with it (ON DELETE CASCADE). The host_id condition
+    // is the ownership check, in the same statement, so there is no gap between check and delete.
+    async deleteProperty(propertyId, hostId) {
+      const { rows } = await pg.query(
+        'DELETE FROM properties WHERE id = $1 AND host_id = $2 RETURNING id',
+        [propertyId, hostId],
+      );
+      return rows.length > 0;
     },
 
     // One ACTIVE property with its host's name, images and amenities in a single query (JSON_AGG).
