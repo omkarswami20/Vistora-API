@@ -7,6 +7,11 @@ response shapes so the existing frontend (`O:\projects\vistora-frontend`) keeps 
 Start with `README.md` (setup, env table, deploy), `docs/architecture/ARCHITECTURE.md` (layers, auth design) and
 `docs/architecture/DECISIONS.md` (why, accepted trade-offs, roadmap).
 
+## Branches
+
+`dev` holds all the current work. Branch from it for each change and merge back into it. `master` is
+the older release line.
+
 ## Commands
 
 ```
