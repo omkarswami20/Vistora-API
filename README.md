@@ -37,8 +37,8 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 | `GET /health`, `/health/database` | public | Liveness and database check |
 | `POST /api/auth/register` | public | Create a user account (books and property owners) |
 | `POST /api/auth/otp/request`, `/otp/verify` | public, rate limited | Login step 1. ADMIN gets tokens here; others get a 2-minute single-use `otpTicket` |
-| `POST /api/auth/mpin/set`, `/mpin/verify` | public (needs ticket) | Login step 2: set or enter the 4-digit MPIN, returns access and refresh tokens |
-| `POST /api/auth/refresh` | refresh token | Rotate the refresh token (each works once) |
+| `POST /api/auth/mpin/set`, `/mpin/verify` | public (needs ticket) | Login step 2: set or enter the 4-digit MPIN; returns an access token, sets the refresh cookie |
+| `POST /api/auth/refresh` | refresh cookie | Rotate the refresh token (each works once) |
 | `POST /api/auth/mpin/unlock` | logged in | Unlock the app screen with the MPIN |
 | `POST /api/auth/logout`, `/logout-all` | token / logged in | Revoke one or all sessions |
 | `GET /api/properties` | public | Browse active properties (paginated) |
@@ -62,6 +62,8 @@ Full request/response schemas are in Swagger UI (`/docs`, development).
 
 - Access tokens last 15 minutes, refresh tokens 7 days. Refresh tokens are stored hashed, rotate on
   every use, and a replayed one revokes all sessions of that user.
+- The refresh token exists only in an HttpOnly cookie; the routes that use it refuse requests from
+  other origins (CSRF).
 - Wrong OTP/MPIN attempts lock the account (default 5 failures, 15 minutes), on top of the per-IP rate limit.
 - OTP tickets are single use. MPINs are bcrypt-hashed. Suspension takes effect on the next request.
 - CORS is an allow-list (`CLIENT_URL`), Helmet headers are on, all SQL is parameterised, and 5xx
@@ -80,6 +82,7 @@ Required: `DB_HOST DB_NAME DB_USER DB_PASSWORD JWT_SECRET`.
 | `NODE_ENV` | development | **Set `production` when deploying.** Changes logging, CORS, OTP, docs defaults |
 | `CLIENT_URL` | | CORS allow-list, comma separated. Required for a deployed frontend |
 | `DB_SSL` | false | `true` for Neon / Aiven / most hosted Postgres |
+| `COOKIE_SAMESITE` | strict | Refresh cookie. `none` only if the frontend is on an unrelated domain |
 | `TRUST_PROXY` | false | `true` behind a load balancer, so rate limiting sees real client IPs |
 | `ALLOW_FIXED_OTP` | on outside production | Fixed OTPs. In production OTP login is **disabled** unless `true` |
 | `DOCS_ENABLED` | on outside production | Swagger UI at `/docs` |

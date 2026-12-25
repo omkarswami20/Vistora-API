@@ -20,8 +20,8 @@ session -> refresh (rotates) -> logout / logout-all
 | `POST /mpin/set` | otpTicket | |
 | `POST /mpin/verify` | otpTicket | 5/min per IP |
 | `POST /mpin/unlock` | access token | |
-| `POST /refresh` | refresh token | |
-| `POST /logout` | refresh token | |
+| `POST /refresh` | refresh cookie | |
+| `POST /logout` | refresh cookie | |
 | `POST /logout-all` | access token | |
 | `GET /me` | access token | |
 
@@ -36,8 +36,21 @@ session -> refresh (rotates) -> logout / logout-all
 - Wrong OTP and MPIN attempts share one counter: 5 failures lock the account for 15 minutes.
 - The user row is read on every authenticated request, so suspension is immediate.
 
-## Known gaps (for `feat/auth-finish`)
-- `/logout` without a refresh token revokes nothing but still reports success.
-- The API reads a `refreshToken` cookie but never sets one: clients send it in the body.
+## Session cookie
+- The refresh token is sent only as the `vistora_refresh` cookie: `HttpOnly`, `Path=/api/auth`,
+  `SameSite=Strict` (`COOKIE_SAMESITE`), `Secure` in production, 7 days. It is never in a response body,
+  and `/refresh` and `/logout` ignore a token sent in the body.
+- The access token is in the response body; the web app keeps it in memory only and gets a new one
+  from `/refresh` after a reload.
+- **CSRF:** the routes that set or read the cookie (`/otp/verify`, `/mpin/set`, `/mpin/verify`,
+  `/refresh`, `/logout`) answer 403 to an `Origin` that is neither in `CLIENT_URL` nor the API's own.
+  Requests without `Origin` (curl, mobile) are allowed: no other website can be behind them.
+- **Two tabs:** a token works once, so the web app takes a browser-wide lock (Web Locks) around
+  refresh and logout. The server keeps strict reuse detection, with no grace window.
+
+## Known gaps
+- `/logout` without the cookie revokes nothing but still reports success.
+- A browser without Web Locks (very old, or plain http on a non-localhost address) can still trip
+  reuse detection when two tabs refresh at the same instant.
 - OTPs are fixed development values; there is no SMS provider.
 - A forgotten MPIN needs an admin (`POST /api/admin/users/:id/reset-mpin`).

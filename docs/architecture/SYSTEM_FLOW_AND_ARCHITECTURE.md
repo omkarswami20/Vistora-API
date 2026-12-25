@@ -1,5 +1,8 @@
 # Vistora — Complete System Flow, Code Architecture & Comprehensive Interview Masterclass
 
+> **Changed since this was written:** the refresh token is now an HttpOnly cookie with an Origin
+> check, and is not sent in any body. See [the auth module](../modules/auth.md).
+
 > **Document Scope:** Full Functional, Code-Wise Architecture, Deep-Dive Auth Guide & 25+ Interview Q&A  
 > **Target Role:** Node.js Full-Stack Developer (1–2 Years Experience)  
 > **Candidate:** Omkar Swami  

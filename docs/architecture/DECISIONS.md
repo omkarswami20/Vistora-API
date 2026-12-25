@@ -62,7 +62,8 @@ Each run uses its own schema and drops it, so it cannot damage existing tables.
 | Trade-off | Why accepted | Revisit when |
 |---|---|---|
 | 404 on unknown mobile / 409 on duplicate (user enumeration) | The frontend depends on these responses | A rate-limited generic response can be coordinated with the frontend |
-| Refresh reuse detection revokes all sessions, so two tabs refreshing at once can log out | Safer default against token theft | Add a short grace window (a few seconds) if users complain |
+| Refresh reuse detection revokes all sessions, so two clients refreshing at once log out | Safer default against token theft; the web app takes a cross-tab lock so its tabs never do | Add a short grace window (a few seconds) if users complain |
+| The refresh cookie is `SameSite=Strict`, so the app and API must share a site | Strongest default; a host that proxies `/api` gives this for free | `COOKIE_SAMESITE=none` plus the Origin check, accepting that some browsers block it |
 | In-memory rate limit counters | One instance today | More than one instance or zero-downtime restarts matter: Redis store |
 | DB lookup on every authenticated request | Instant suspension | Read load matters: cache with a short TTL and explicit invalidation |
 
