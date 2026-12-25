@@ -1,0 +1,3 @@
+# Prettier expects LF, so keep LF on Windows too.
+* text=auto eol=lf
+*.png binary
