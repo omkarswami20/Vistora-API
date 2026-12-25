@@ -1,23 +1,79 @@
-const { userIdParams, suspendUserBody, suspendUserResponse } = require('./admin.schemas');
+const {
+  userIdParams,
+  suspendUserBody,
+  visibilityBody,
+  userQuery,
+  propertyQuery,
+  responses,
+} = require('./admin.schemas');
 const { errorResponses } = require('../../validators/common.validation');
 
 async function adminRoutes(fastify, { controller }) {
+  // Every route in this module is ADMIN only. Order: authenticate, role, then validation.
+  fastify.addHook('onRequest', fastify.authenticate);
+  fastify.addHook('onRequest', fastify.requireRole(['ADMIN']));
+
+  const docs = (summary, description, extra) => ({
+    tags: ['Admin'],
+    summary,
+    description: `${description}\n\n**Errors:** 400 invalid input, 401, 403 not ADMIN, 404 missing.`,
+    security: [{ bearerAuth: [] }],
+    ...extra,
+  });
+  const ok = (schema) => ({ 200: schema, ...errorResponses });
+
+  fastify.get('/stats', {
+    schema: docs('Overview numbers', 'Users, listings and bookings.', {
+      response: ok(responses.stats),
+    }),
+    handler: controller.stats,
+  });
+
+  fastify.get('/users', {
+    schema: docs('List users', 'Search by name, email or mobile; filter by role. Newest 100.', {
+      querystring: userQuery,
+      response: ok(responses.users),
+    }),
+    handler: controller.users,
+  });
+
   fastify.patch('/users/:id/suspend', {
-    // Order matters: authenticate -> role check -> (then Fastify validates params + body).
-    onRequest: [fastify.authenticate, fastify.requireRole(['ADMIN'])],
-    schema: {
-      tags: ['Admin'],
-      summary: 'Suspend or unsuspend a user (ADMIN only)',
-      description:
-        'Suspending also revokes all of their refresh tokens and takes effect on their next request.\n\n' +
-        '**Errors:** 400 invalid input or suspending yourself, 401, 403 caller is not ADMIN or ' +
-        'target is an ADMIN, 404 user not found.',
-      security: [{ bearerAuth: [] }],
-      params: userIdParams,
-      body: suspendUserBody,
-      response: { 200: suspendUserResponse, ...errorResponses },
-    },
+    schema: docs(
+      'Suspend or unsuspend a user',
+      'Suspending also revokes all of their sessions and hides their listings.',
+      { params: userIdParams, body: suspendUserBody, response: ok(responses.suspended) },
+    ),
     handler: controller.suspendUser,
+  });
+
+  fastify.post('/users/:id/reset-mpin', {
+    schema: docs('Reset a forgotten MPIN', 'The user sets a new MPIN at the next OTP login.', {
+      params: userIdParams,
+      response: ok(responses.message),
+    }),
+    handler: controller.resetMpin,
+  });
+
+  fastify.get('/properties', {
+    schema: docs('List every listing', 'Including paused and hidden ones. Newest 100.', {
+      querystring: propertyQuery,
+      response: ok(responses.properties),
+    }),
+    handler: controller.properties,
+  });
+
+  fastify.patch('/properties/:id/visibility', {
+    schema: docs('Hide or restore a listing', 'A hidden listing cannot be seen or booked.', {
+      params: userIdParams,
+      body: visibilityBody,
+      response: ok(responses.message),
+    }),
+    handler: controller.setVisibility,
+  });
+
+  fastify.get('/audit', {
+    schema: docs('Audit log', 'The latest 100 admin actions.', { response: ok(responses.audit) }),
+    handler: controller.audit,
   });
 }
 

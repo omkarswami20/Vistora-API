@@ -369,5 +369,31 @@ describe('against a real Postgres', () => {
       token: host.session.accessToken,
     });
     assert.equal(blocked.statusCode, 403, blocked.body);
+
+    const publicList = (await request('GET', '/api/properties')).json();
+    assert.equal(publicList.total, 0, 'a suspended host has no public listings');
+
+    const adminToken = admin.json().accessToken;
+    const asAdmin = (method, url, payload) => request(method, url, { token: adminToken, payload });
+    await asAdmin('PATCH', `/api/admin/users/${host.id}/suspend`, { is_suspended: false });
+
+    const [listing] = (await asAdmin('GET', '/api/admin/properties?q=Cheap')).json().properties;
+    const hide = await asAdmin('PATCH', `/api/admin/properties/${listing.id}/visibility`, {
+      hidden: true,
+    });
+    assert.equal(hide.statusCode, 200, hide.body);
+    assert.equal((await request('GET', `/api/properties/${listing.id}`)).statusCode, 404);
+
+    const stats = await asAdmin('GET', '/api/admin/stats');
+    assert.equal(stats.json().stats.hidden, 1, stats.body);
+    const users = await asAdmin('GET', '/api/admin/users?role=HOST');
+    assert.equal(users.json().users.length, 1, users.body);
+    const audit = (await asAdmin('GET', '/api/admin/audit')).json().entries;
+    assert.deepEqual(
+      audit.map((entry) => entry.action),
+      ['LISTING_HIDDEN', 'USER_UNSUSPENDED', 'USER_SUSPENDED'],
+    );
+    const reset = await asAdmin('POST', `/api/admin/users/${host.id}/reset-mpin`);
+    assert.equal(reset.statusCode, 200, reset.body);
   });
 });

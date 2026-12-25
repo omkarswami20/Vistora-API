@@ -113,6 +113,8 @@ async function createFakePg() {
       return rows([publicColumns(user)]);
     }
 
+    if (/^INSERT INTO audit_logs/.test(q)) return rows([]);
+
     if (/^UPDATE users SET is_suspended/.test(q)) {
       const user = state.users.find((u) => u.id === p2);
       user.is_suspended = p1;
