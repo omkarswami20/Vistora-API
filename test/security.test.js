@@ -35,7 +35,7 @@ describe('authentication and authorization hooks', () => {
     const verified = await app.inject({
       method: 'POST',
       url: '/api/auth/otp/verify',
-      payload: { mobile: '9000000002', otp: '999999' },
+      payload: { mobile: '9000000002', otp: '123456' },
     });
 
     const res = await get('/api/properties/my-properties', verified.json().otpTicket);
@@ -43,13 +43,13 @@ describe('authentication and authorization hooks', () => {
   });
 
   it('403 when a GUEST calls a HOST-only route', async () => {
-    const guest = await login(app, '9000000002', '999999');
+    const guest = await login(app, '9000000002', '123456');
     const res = await get('/api/properties/my-properties', guest.accessToken);
     assert.equal(res.statusCode, 403);
   });
 
   it('checks auth BEFORE validating the body (403 beats 400)', async () => {
-    const guest = await login(app, '9000000002', '999999');
+    const guest = await login(app, '9000000002', '123456');
     const res = await app.inject({
       method: 'POST',
       url: '/api/properties',
@@ -60,7 +60,7 @@ describe('authentication and authorization hooks', () => {
   });
 
   it('a suspended user is blocked immediately, even with a valid token', async () => {
-    const guest = await login(app, '9000000002', '999999');
+    const guest = await login(app, '9000000002', '123456');
     pg.state.users.find((u) => u.id === 1).is_suspended = true;
 
     const res = await get('/api/properties/my-properties', guest.accessToken);
@@ -69,7 +69,7 @@ describe('authentication and authorization hooks', () => {
   });
 
   it('admin-only route: HOST is rejected, ADMIN can suspend a user', async () => {
-    const host = await login(app, '9000000001', '118899');
+    const host = await login(app, '9000000001', '123456');
     const denied = await app.inject({
       method: 'PATCH',
       url: '/api/admin/users/1/suspend',
@@ -81,7 +81,7 @@ describe('authentication and authorization hooks', () => {
     const admin = await app.inject({
       method: 'POST',
       url: '/api/auth/otp/verify',
-      payload: { mobile: '9000000000', otp: '55555' },
+      payload: { mobile: '9000000000', otp: '123456' },
     });
     const ok = await app.inject({
       method: 'PATCH',

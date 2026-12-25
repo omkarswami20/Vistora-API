@@ -20,7 +20,7 @@ describe('properties: AI description', () => {
     ({ app } = await buildTestApp(env));
   }
 
-  async function generate({ mobile = '9000000001', otp = '118899', body = payload } = {}) {
+  async function generate({ mobile = '9000000001', otp = '123456', body = payload } = {}) {
     const { accessToken } = await login(app, mobile, otp);
     return app.inject({
       method: 'POST',
@@ -59,7 +59,7 @@ describe('properties: AI description', () => {
 
   it('is forbidden for a guest and never calls the LLM', async () => {
     await start();
-    const res = await generate({ mobile: '9000000002', otp: '999999' });
+    const res = await generate({ mobile: '9000000002', otp: '123456' });
     assert.equal(res.statusCode, 403);
     assert.equal(fetchMock.mock.callCount(), 0);
   });
@@ -100,7 +100,7 @@ describe('properties: AI description', () => {
 
   it('allows 5 requests a minute per host', async () => {
     await start();
-    const { accessToken } = await login(app, '9000000001', '118899');
+    const { accessToken } = await login(app, '9000000001', '123456');
     const statuses = [];
     for (let i = 0; i < 6; i += 1) {
       const res = await app.inject({

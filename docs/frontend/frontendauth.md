@@ -25,9 +25,9 @@ In development mode, OTPs are fixed and logged to the backend terminal:
 
 | Role | Test Mobile | Dev OTP | MPIN Behavior |
 |---|---|---|---|
-| **GUEST** | `9811002201` (or self-registered) | `999999` (6 digits) | Sets 4-digit MPIN on first login |
-| **HOST** | `9822003301` (or self-registered) | `118899` (6 digits) | Sets 4-digit MPIN on first login |
-| **ADMIN** | `9000000000` (pre-seeded) | `55555` (5 digits) | **No MPIN** — direct login on OTP verification |
+| **GUEST** | `9811002201` (or self-registered) | `123456` (6 digits) | Sets 4-digit MPIN on first login |
+| **HOST** | `9822003301` (or self-registered) | `123456` (6 digits) | Sets 4-digit MPIN on first login |
+| **ADMIN** | `9000000000` (pre-seeded) | `123456` (6 digits) | **No MPIN** — direct login on OTP verification |
 
 ---
 
@@ -119,7 +119,7 @@ Verifies OTP and marks `is_verified = true`.
 ```json
 {
   "mobile": "9811002201",
-  "otp": "999999"
+  "otp": "123456"
 }
 ```
 

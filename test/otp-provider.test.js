@@ -6,7 +6,7 @@ const loginAdmin = (app) =>
   app.inject({
     method: 'POST',
     url: '/api/auth/otp/verify',
-    payload: { mobile: '9000000000', otp: '55555' },
+    payload: { mobile: '9000000000', otp: '123456' },
   });
 
 describe('otp provider: fixed OTPs are a development convenience, not a production backdoor', () => {

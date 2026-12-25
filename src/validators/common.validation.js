@@ -11,7 +11,7 @@ const otpSchema = z
   .string()
   .trim()
   .regex(/^\d{5,6}$/, 'OTP must contain 5 or 6 digits')
-  .meta({ description: '5 or 6 digit code', examples: ['999999'] });
+  .meta({ description: '5 or 6 digit code', examples: ['123456'] });
 
 const mpinSchema = z
   .string()

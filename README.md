@@ -26,7 +26,7 @@ TEST_DATABASE_URL=postgres://postgres:localtest@127.0.0.1:55432/vistora_test npm
 - API: `http://localhost:5000`
 - **Swagger UI: `http://localhost:5000/docs`** (raw spec: `/docs/json`)
 - Demo logins (development only): guest `9000000002`, host `9000000001`, admin `9000000000`.
-  Fixed OTPs: guest `999999`, host `118899`, admin `55555`. MPIN `1234`. See `npm run seed`.
+  Fixed OTPs: guest `123456`, host `123456`, admin `123456`. MPIN `1234`. See `npm run seed`.
 
 ## API overview
 

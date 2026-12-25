@@ -22,9 +22,9 @@ This document contains the step-by-step API reference and Postman testing guide 
 - **Fixed Development OTPs (Logged to Server Terminal)**:
   | Role | Development OTP |
   |---|---|
-  | `GUEST` | `999999` |
-  | `HOST` | `118899` |
-  | `ADMIN` | `55555` |
+  | `GUEST` | `123456` |
+  | `HOST` | `123456` |
+  | `ADMIN` | `123456` |
 
 ---
 
@@ -76,7 +76,7 @@ Triggers OTP dispatch and prints OTP to the backend terminal.
 ```
 - **Server Terminal Output**:
   ```text
-  [DEV OTP] mobile: 9811002201 | role: GUEST | otp: 999999
+  [DEV OTP] mobile: 9811002201 | role: GUEST | otp: 123456
   ```
 - **Expected Status**: `200 OK`
 - **Response**:
@@ -99,7 +99,7 @@ Validates OTP, sets `is_verified = true` in PostgreSQL, and generates a **2-minu
 ```json
 {
   "mobile": "9811002201",
-  "otp": "999999"
+  "otp": "123456"
 }
 ```
 - **Expected Status**: `200 OK`
@@ -192,7 +192,7 @@ Validates MPIN against stored hash and generates fresh Access + Refresh tokens.
 
 ## 👑 3. ADMIN Journey (Direct Login — No MPIN)
 
-Admin is pre-seeded with mobile `9000000000` and OTP `55555`. Admin has **no MPIN** by PRD design.
+Admin is pre-seeded with mobile `9000000000` and OTP `123456`. Admin has **no MPIN** by PRD design.
 
 ### Step 1: Request Admin OTP
 - **Method**: `POST`
@@ -205,7 +205,7 @@ Admin is pre-seeded with mobile `9000000000` and OTP `55555`. Admin has **no MPI
 ```
 - **Server Terminal Output**:
   ```text
-  [DEV OTP] mobile: 9000000000 | role: ADMIN | otp: 55555
+  [DEV OTP] mobile: 9000000000 | role: ADMIN | otp: 123456
   ```
 - **Expected Status**: `200 OK`
 
@@ -220,7 +220,7 @@ Directly issues Access Token + Refresh Token (skips MPIN flow).
 ```json
 {
   "mobile": "9000000000",
-  "otp": "55555"
+  "otp": "123456"
 }
 ```
 - **Expected Status**: `200 OK`

@@ -29,9 +29,9 @@ async function seed() {
         INSERT INTO users (name, email, mobile, role, is_verified, mpin_hash)
         VALUES ('Vistora Admin', 'admin@vistora.com', '9000000000', 'ADMIN', true, NULL)
       `);
-      console.log('✅ Admin seeded: mobile 9000000000 | OTP 55555 (Direct login, no MPIN)');
+      console.log('✅ Admin seeded: mobile 9000000000 | OTP 123456 (Direct login, no MPIN)');
     } else {
-      console.log('ℹ️ Admin account ready: mobile 9000000000 | OTP 55555');
+      console.log('ℹ️ Admin account ready: mobile 9000000000 | OTP 123456');
     }
 
     // 2. Seed / Update Demo Host (PRD: 9000000001, plus existing 9876543211)
@@ -42,7 +42,7 @@ async function seed() {
          VALUES ($1, $2, $3, $4, $5, $6)`,
         ['Demo Host', 'host@vistora.com', '9000000001', 'HOST', true, defaultMpinHash],
       );
-      console.log('✅ Demo Host seeded: mobile 9000000001 | OTP 118899 | MPIN 1234');
+      console.log('✅ Demo Host seeded: mobile 9000000001 | OTP 123456 | MPIN 1234');
     }
 
     // Also reset MPIN for 9876543211 (Test Host) to 1234
@@ -59,7 +59,7 @@ async function seed() {
          VALUES ($1, $2, $3, $4, $5, $6)`,
         ['Demo Guest', 'guest@vistora.com', '9000000002', 'GUEST', true, defaultMpinHash],
       );
-      console.log('✅ Demo Guest seeded: mobile 9000000002 | OTP 999999 | MPIN 1234');
+      console.log('✅ Demo Guest seeded: mobile 9000000002 | OTP 123456 | MPIN 1234');
     }
 
     // Also reset MPIN for 9811002201 (Sameer Guest) & 9876543210 (Test Guest) to 1234
@@ -70,9 +70,9 @@ async function seed() {
 
     console.log('\n🎉 All demo accounts synced with MPIN 1234!');
     console.log('--------------------------------------------------');
-    console.log('Guest:  9811002201 or 9000000002 | OTP 999999 | MPIN 1234');
-    console.log('Host:   9876543211 or 9000000001 | OTP 118899 | MPIN 1234');
-    console.log('Admin:  9000000000               | OTP 55555  | (No MPIN)');
+    console.log('Guest:  9811002201 or 9000000002 | OTP 123456 | MPIN 1234');
+    console.log('Host:   9876543211 or 9000000001 | OTP 123456 | MPIN 1234');
+    console.log('Admin:  9000000000               | OTP 123456  | (No MPIN)');
     console.log('--------------------------------------------------\n');
 
     process.exit(0);

@@ -1,13 +1,9 @@
 const AppError = require('../../../utils/appError');
 
-// Fixed per-role OTPs for local development and automated tests ONLY.
-// There is no SMS provider yet, so these stand in for "the code the user received".
+// One fixed OTP for every role, for local development and automated tests ONLY.
+// There is no SMS provider yet, so it stands in for "the code the user received".
 // Never enabled in production unless ALLOW_FIXED_OTP=true is set on purpose (see config/env.js).
-const OTP_BY_ROLE = {
-  GUEST: '999999',
-  HOST: '118899',
-  ADMIN: '55555',
-};
+const FIXED_OTP = '123456';
 
 function createFixedOtpProvider({ logger }) {
   return {
@@ -15,11 +11,11 @@ function createFixedOtpProvider({ logger }) {
 
     // "Sending" = logging, so a developer can see the code in the terminal.
     async send(user) {
-      logger.info({ mobile: user.mobile, role: user.role, otp: OTP_BY_ROLE[user.role] }, 'DEV OTP');
+      logger.info({ mobile: user.mobile, role: user.role, otp: FIXED_OTP }, 'DEV OTP');
     },
 
     async verify(user, otp) {
-      return otp === OTP_BY_ROLE[user.role];
+      return otp === FIXED_OTP;
     },
   };
 }

@@ -227,9 +227,9 @@ Vistora does not use a single "login" endpoint. It implements a layered, fintech
 ## 2.1 Layer 1: Phone-First Identity & Role OTP
 - Identity is anchored to a mobile number (`mobile VARCHAR(15) UNIQUE`).
 - OTP values are hardcoded per role in development:
-  - **Guest:** `999999`
-  - **Host:** `118899`
-  - **Admin:** `55555`
+  - **Guest:** `123456`
+  - **Host:** `123456`
+  - **Admin:** `123456`
 - **Interview Defense:** *"Real SMS delivery (Twilio / AWS SNS) is deliberately abstracted behind a clean provider function in `auth.service.js`. Swapping the mock table for an SMS provider requires changing one function without touching any controllers or routes."*
 
 ## 2.2 Layer 2: The 2-Minute Signed `otpTicket` Bridge

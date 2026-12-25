@@ -49,8 +49,8 @@ async function otpTicket(mobile, otp) {
 }
 
 describe('against a real Postgres', () => {
-  const host = { mobile: '9100000001', otp: '118899' };
-  const guest = { mobile: '9100000002', otp: '999999' };
+  const host = { mobile: '9100000001', otp: '123456' };
+  const guest = { mobile: '9100000002', otp: '123456' };
 
   before(async () => {
     pool = new Pool({ connectionString, options: `-c search_path=${schema}` });
@@ -137,12 +137,12 @@ describe('against a real Postgres', () => {
 
   it('counts parallel wrong MPINs without losing any, and locks the account', async () => {
     await register('GUEST', '9100000003');
-    const ticket = await otpTicket('9100000003', '999999');
+    const ticket = await otpTicket('9100000003', '123456');
     await request('POST', '/api/auth/mpin/set', {
       payload: { mobile: '9100000003', otpTicket: ticket, mpin: '1234' },
     });
 
-    const second = await otpTicket('9100000003', '999999');
+    const second = await otpTicket('9100000003', '123456');
     const payload = { mobile: '9100000003', otpTicket: second, mpin: '0000' };
     await Promise.all(
       Array.from({ length: 5 }, () => request('POST', '/api/auth/mpin/verify', { payload })),
@@ -212,7 +212,7 @@ describe('against a real Postgres', () => {
     );
     await request('POST', '/api/auth/otp/request', { payload: { mobile: '9100000000' } });
     const admin = await request('POST', '/api/auth/otp/verify', {
-      payload: { mobile: '9100000000', otp: '55555' },
+      payload: { mobile: '9100000000', otp: '123456' },
     });
     assert.equal(admin.statusCode, 200, admin.body);
 

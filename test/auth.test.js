@@ -103,7 +103,7 @@ describe('auth: OTP + MPIN login and refresh-token rotation', () => {
   });
 
   it('logs a guest in and stores only a hash of the refresh token', async () => {
-    const session = await login(app, '9000000002', '999999');
+    const session = await login(app, '9000000002', '123456');
 
     assert.ok(session.accessToken);
     assert.ok(session.refreshToken);
@@ -113,7 +113,7 @@ describe('auth: OTP + MPIN login and refresh-token rotation', () => {
   });
 
   it('rotates the refresh token and detects reuse of an old one', async () => {
-    const first = await login(app, '9000000001', '118899');
+    const first = await login(app, '9000000001', '123456');
 
     const rotated = await app.inject({
       method: 'POST',
@@ -145,7 +145,7 @@ describe('auth: OTP + MPIN login and refresh-token rotation', () => {
     const verified = await app.inject({
       method: 'POST',
       url: '/api/auth/otp/verify',
-      payload: { mobile: '9000000000', otp: '55555' },
+      payload: { mobile: '9000000000', otp: '123456' },
     });
 
     assert.equal(verified.statusCode, 200);
@@ -154,7 +154,7 @@ describe('auth: OTP + MPIN login and refresh-token rotation', () => {
   });
 
   it('logout-all revokes every session', async () => {
-    const session = await login(app, '9000000002', '999999');
+    const session = await login(app, '9000000002', '123456');
 
     const out = await app.inject({
       method: 'POST',

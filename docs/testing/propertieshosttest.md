@@ -32,9 +32,9 @@ These demo accounts are pre-seeded in PostgreSQL via `src/db/seed.js`:
 
 | Role | Mobile | Dev OTP | MPIN | Purpose in Testing |
 |---|---|---|---|---|
-| **`HOST`** *(Primary)* | `9000000001` *(or `9876543211`)* | `118899` | `1234` | **Required to create listings & view host properties** |
-| **`GUEST`** | `9000000002` *(or `9811002201`)* | `999999` | `1234` | Browse listings / Test 403 Forbidden on create |
-| **`ADMIN`** | `9000000000` | `55555` | *(None)* | Administrative access (Direct OTP login) |
+| **`HOST`** *(Primary)* | `9000000001` *(or `9876543211`)* | `123456` | `1234` | **Required to create listings & view host properties** |
+| **`GUEST`** | `9000000002` *(or `9811002201`)* | `123456` | `1234` | Browse listings / Test 403 Forbidden on create |
+| **`ADMIN`** | `9000000000` | `123456` | *(None)* | Administrative access (Direct OTP login) |
 
 ---
 
@@ -80,14 +80,14 @@ curl -X POST http://localhost:5000/api/auth/otp/request \
 ```json
 {
   "mobile": "9000000001",
-  "otp": "118899"
+  "otp": "123456"
 }
 ```
 - **cURL:**
 ```bash
 curl -X POST http://localhost:5000/api/auth/otp/verify \
   -H "Content-Type: application/json" \
-  -d '{"mobile":"9000000001","otp":"118899"}'
+  -d '{"mobile":"9000000001","otp":"123456"}'
 ```
 - **Response `200 OK`:**
 ```json
